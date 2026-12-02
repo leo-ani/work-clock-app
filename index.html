@@ -2,12 +2,12 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F2F2F7">
 <meta name="color-scheme" content="light dark">
-<meta name="app-version" content="V6.3">
-<meta name="api-base" content="http://10.12.106.7:32768/proxy/8787/">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="app-version" content="V6.4">
+<meta name="api-base" content="https://api.leoani.dpdns.org/">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-HgesBqMxcOwA86s4TNKcDdCvLOrVGJwBWnrOzygh770='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>工时记录助手</title>
 <style>
 :root{
@@ -283,7 +283,7 @@ button{background:none;border:none;cursor:pointer;}
 .spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-2px;margin-right:8px;}
 @keyframes spin{from{transform:rotate(0);}to{transform:rotate(360deg);}}
 
-/* ==================== V6.3 全局布局与视觉重构 ==================== */
+/* ==================== V6.4 全局布局与视觉重构 ==================== */
 :root{
   --safe-top:env(safe-area-inset-top,0px);
   --safe-bottom:env(safe-area-inset-bottom,8px);
@@ -576,13 +576,20 @@ body{background:var(--sys-bg);}
         </div>
 
       <div class="calc-panel" id="calcTax">
+        <div class="form-group"><label for="taxPeriod">估算月份</label><input type="month" id="taxPeriod"></div>
         <div class="form-group"><label>税前月收入 (元)</label><div class="input-wrap"><span class="prefix">¥</span><input type="number" id="taxIncome" value="0" step="100" min="0" max="10000000" inputmode="decimal" placeholder="自动读取本月收入"></div></div>
         
         <div class="settings-card" style="margin-bottom:20px;">
           <label class="settings-row" style="cursor:pointer;">
-            <span class="label">按年度累计预扣计算</span>
+            <span class="label">按实际累计数据估算预扣税（关闭时按单月简算）</span>
             <input type="checkbox" id="taxUseCumulative" style="width:22px; height:22px; accent-color:var(--brand);">
           </label>
+        </div>
+        <div class="settings-card hidden" id="taxOpening">
+          <div class="form-group"><label for="taxPriorBase">截至上月累计收入扣除专项等后的余额（尚未减基本减除费用，元）</label><input id="taxPriorBase" type="number" step="0.01" placeholder="无则填 0"></div>
+          <div class="form-group"><label for="taxPriorPaid">截至上月实际已预扣税额（元）</label><input id="taxPriorPaid" type="number" step="0.01" min="0" placeholder="无则填 0"></div>
+          <div class="form-group"><label for="taxMonths">本单位本年累计任职月数（含本月）</label><input id="taxMonths" type="number" min="1" max="12"></div>
+          <small>一般居民工资薪金估算。输入按月份保存，社保按填入的比例估算。</small>
         </div>
 
         <div class="form-group">
@@ -866,6 +873,8 @@ body{background:var(--sys-bg);}
       </div>
       <div style="font-weight:700;">导出 JSON</div>
     </button>
+    <button type="button" id="recoverLegacy" hidden>导出升级前的本机待传备份</button>
+    <button type="button" id="recoverPending" hidden>导出云端清空前的本机待传备份</button>
     <button class="export-option" id="exportCsvBtn">
       <div class="icon-box" style="background:var(--sys-green);">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="16" y2="17"></line><line x1="8" y1="9" x2="10" y2="9"></line></svg>
@@ -940,30 +949,17 @@ body{background:var(--sys-bg);}
 <script>
 (function(){
 "use strict";
-const APP_VERSION = 'V6.3';
+const APP_VERSION = 'V6.4';
 // 暴露版本号，便于在控制台确认线上构建（window.__APP_VERSION__）
 try { window.__APP_VERSION__ = APP_VERSION; } catch (e) {}
 const SCHEMA_VERSION = 4;
 
 
-const API_BASE = (() => {
-  // 1. 如果是在 Github Pages 线上环境（域名里包含 github.io）
-  if (window.location.hostname.includes('github.io')) {
-    return 'https://api.leoani.dpdns.org/';
-  }
-  // 2. 如果是在 Harness 的本地代理环境（路径里带 /proxy/）
-  if (window.location.pathname.includes('/proxy/')) {
-    // 自动把地址栏里的 8080 替换成 8787
-    return window.location.origin + window.location.pathname.replace('/proxy/8080/', '/proxy/8787/');
-  }
-  // 3. 默认兜底（本机 localhost 访问）
-  return 'http://127.0.0.1:8787/';
-})();
-
+const API_BASE=new URL(document.querySelector('meta[name="api-base"]').content,window.location.href).href;
 const SESSION_KEY = 'wc_session';
 const USER_KEY = 'wc_username';
 const CACHE_PREFIX = 'wc_cache_';
-const HOLIDAY_KEY = 'wc_holidays_v2';
+const HOLIDAY_KEY = 'wc_holidays_v64';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const SHIFTS = ['day', 'early', 'mid', 'night'];
@@ -993,7 +989,7 @@ const round1 = v => Math.round(num(v) * 10) / 10;
 const pad2 = n => String(n).padStart(2, '0');
 const byId = id => document.getElementById(id);
 const formatDateKey = d => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
-function parseDateKey(key){ if(typeof key!=='string'||!DATE_RE.test(key))return null; const p=key.split('-').map(Number); const dt=new Date(p[0],p[1]-1,p[2]); if(dt.getFullYear()!==p[0]||dt.getMonth()!==p[1]-1||dt.getDate()!==p[2])return null; return dt; }
+function parseDateKey(key){ if(typeof key!=='string'||!DATE_RE.test(key))return null; const p=key.split('-').map(Number); const dt=new Date(p[0],p[1]-1,p[2]); if(p[0]<1970||p[0]>2100||dt.getFullYear()!==p[0]||dt.getMonth()!==p[1]-1||dt.getDate()!==p[2])return null; return dt; }
 const isValidDateKey = key => parseDateKey(key) !== null;
 const isWeekend = d => d.getDay() === 0 || d.getDay() === 6;
 function escapeHtml(v){ if(v===null||v===undefined)return ''; return String(v).replace(/[&<>"'`]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c])); }
@@ -1081,8 +1077,10 @@ const SolarTerm = {
 const HOLIDAY_ARRANGEMENTS = {
   2024: { off: {'2024-01-01':'元旦','2024-02-10':'春节','2024-02-11':'春节','2024-02-12':'春节','2024-02-13':'春节','2024-02-14':'春节','2024-02-15':'春节','2024-02-16':'春节','2024-02-17':'春节','2024-04-04':'清明','2024-04-05':'清明','2024-04-06':'清明','2024-05-01':'劳动节','2024-05-02':'劳动节','2024-05-03':'劳动节','2024-05-04':'劳动节','2024-05-05':'劳动节','2024-06-10':'端午','2024-09-15':'中秋','2024-09-16':'中秋','2024-09-17':'中秋','2024-10-01':'国庆','2024-10-02':'国庆','2024-10-03':'国庆','2024-10-04':'国庆','2024-10-05':'国庆','2024-10-06':'国庆','2024-10-07':'国庆'}, work: ['2024-02-04','2024-02-18','2024-04-07','2024-04-28','2024-05-11','2024-09-14','2024-09-29','2024-10-12'] },
   2025: { off: {'2025-01-01':'元旦','2025-01-28':'春节','2025-01-29':'春节','2025-01-30':'春节','2025-01-31':'春节','2025-02-01':'春节','2025-02-02':'春节','2025-02-03':'春节','2025-02-04':'春节','2025-04-04':'清明','2025-04-05':'清明','2025-04-06':'清明','2025-05-01':'劳动节','2025-05-02':'劳动节','2025-05-03':'劳动节','2025-05-04':'劳动节','2025-05-05':'劳动节','2025-05-31':'端午','2025-06-01':'端午','2025-06-02':'端午','2025-10-01':'国庆','2025-10-02':'国庆','2025-10-03':'国庆','2025-10-04':'国庆','2025-10-05':'国庆','2025-10-06':'国庆','2025-10-07':'国庆','2025-10-08':'国庆'}, work: ['2025-01-26','2025-02-08','2025-04-27','2025-09-28','2025-10-11'] },
-  2026: { off: {'2026-01-01':'元旦','2026-01-02':'元旦','2026-01-03':'元旦','2026-02-16':'春节','2026-02-17':'春节','2026-02-18':'春节','2026-02-19':'春节','2026-02-20':'春节','2026-02-21':'春节','2026-02-22':'春节','2026-04-04':'清明','2026-04-05':'清明','2026-04-06':'清明','2026-05-01':'劳动节','2026-05-02':'劳动节','2026-05-03':'劳动节','2026-05-04':'劳动节','2026-05-05':'劳动节','2026-06-19':'端午','2026-06-20':'端午','2026-06-21':'端午','2026-09-25':'中秋','2026-09-26':'中秋','2026-09-27':'中秋','2026-10-01':'国庆','2026-10-02':'国庆','2026-10-03':'国庆','2026-10-04':'国庆','2026-10-05':'国庆','2026-10-06':'国庆','2026-10-07':'国庆'}, work: ['2026-02-14','2026-02-28','2026-04-26','2026-10-10'] }
+  2026: { off: {'2026-01-01':'元旦','2026-01-02':'元旦','2026-01-03':'元旦','2026-02-15':'春节','2026-02-23':'春节','2026-02-16':'春节','2026-02-17':'春节','2026-02-18':'春节','2026-02-19':'春节','2026-02-20':'春节','2026-02-21':'春节','2026-02-22':'春节','2026-04-04':'清明','2026-04-05':'清明','2026-04-06':'清明','2026-05-01':'劳动节','2026-05-02':'劳动节','2026-05-03':'劳动节','2026-05-04':'劳动节','2026-05-05':'劳动节','2026-06-19':'端午','2026-06-20':'端午','2026-06-21':'端午','2026-09-25':'中秋','2026-09-26':'中秋','2026-09-27':'中秋','2026-10-01':'国庆','2026-10-02':'国庆','2026-10-03':'国庆','2026-10-04':'国庆','2026-10-05':'国庆','2026-10-06':'国庆','2026-10-07':'国庆'}, work: ['2026-02-14','2026-02-28','2026-01-04','2026-05-09','2026-09-20','2026-10-10'] }
+, 2027: {"off": {"2027-01-01": "元旦", "2027-01-02": "元旦", "2027-01-03": "元旦", "2027-02-05": "春节", "2027-02-06": "春节", "2027-02-07": "春节", "2027-02-08": "春节", "2027-02-09": "春节", "2027-02-10": "春节", "2027-02-11": "春节", "2027-02-12": "春节", "2027-02-13": "春节", "2027-04-03": "清明", "2027-04-04": "清明", "2027-04-05": "清明", "2027-05-01": "劳动节", "2027-05-02": "劳动节", "2027-05-03": "劳动节", "2027-05-04": "劳动节", "2027-05-05": "劳动节", "2027-06-09": "端午", "2027-09-15": "中秋", "2027-10-01": "国庆", "2027-10-02": "国庆", "2027-10-03": "国庆", "2027-10-04": "国庆", "2027-10-05": "国庆", "2027-10-06": "国庆", "2027-10-07": "国庆"}, "work": ["2027-01-31", "2027-02-14", "2027-05-08", "2027-09-26", "2027-10-09"]}
 };
+const STATUTORY=new Set(["2024-01-01", "2024-02-10", "2024-02-11", "2024-02-12", "2024-04-04", "2024-05-01", "2024-06-10", "2024-09-17", "2024-10-01", "2024-10-02", "2024-10-03", "2025-01-01", "2025-01-28", "2025-01-29", "2025-01-30", "2025-01-31", "2025-04-04", "2025-05-01", "2025-05-02", "2025-05-31", "2025-10-01", "2025-10-02", "2025-10-03", "2025-10-06", "2026-01-01", "2026-02-16", "2026-02-17", "2026-02-18", "2026-02-19", "2026-04-05", "2026-05-01", "2026-05-02", "2026-06-19", "2026-09-25", "2026-10-01", "2026-10-02", "2026-10-03", "2027-01-01", "2027-02-05", "2027-02-06", "2027-02-07", "2027-02-08", "2027-04-05", "2027-05-01", "2027-05-02", "2027-06-09", "2027-09-15", "2027-10-01", "2027-10-02", "2027-10-03"]);
 const Holiday = {
   holidays: null, workdays: null,
   build() { const h = {}, w = {}; for (const item of Object.values(HOLIDAY_ARRANGEMENTS)) { for (const [key, name] of Object.entries(item.off)) h[key] = name; for (const key of item.work) w[key] = true; } this.holidays = h; this.workdays = w; safeSet(HOLIDAY_KEY, JSON.stringify({ v: 2, data: h, workdays: w })); },
@@ -1094,6 +1092,13 @@ const Holiday = {
 };
 
 /* 业务引擎 */
+function workKind(rec,key) {
+  const auto=getAutoType(key);
+  if (auto==='holiday') return 'holiday';
+  if (rec.type==='holiday' && !(Holiday.isHoliday(key) && auto==='weekend')) return 'holiday';
+  if (auto==='weekend' || (rec.type==='weekend' && !Holiday.isWorkday(key))) return 'weekend';
+  return 'normal';
+}
 function createIncomeEngine(settings) {
   const mode = settings.mode === 'salary' ? 'salary' : 'hourly';
   const totalFixed = num(settings.baseSalary) + num(settings.performance);
@@ -1101,24 +1106,22 @@ function createIncomeEngine(settings) {
     if (mode === 'hourly') return kind === 'holiday' ? num(settings.holidayRate) : num(settings.normalRate);
     const baseRate = totalFixed / Math.max(1, num(settings.salaryDays)) / Math.max(1, num(settings.salaryHours));
     const map = { normal: 1, ot: 1.5, weekend: 2, holiday: 3 };
-    return baseRate * (map[kind] || 1);
+    const field='salaryRate'+kind[0].toUpperCase()+kind.slice(1);
+    return baseRate * (settings[field] ?? map[kind] ?? 1);
   }
   function of(rec, date) {
     if (!rec || (rec.leave && rec.leave !== 'none')) return 0;
-    if (rec.compensation === 'timeoff') return 0;
+
     const normal = num(rec.normal), ot = num(rec.ot);
     const key = formatDateKey(date);
-    const makeup = Holiday.isWorkday(key);
-    // 法定节假日必须走 holiday 倍数，周末走 weekend 倍数。
-    // 原实现两者都取 rateOf('weekend')：时薪制下节假日只按日常时薪算（少给 3 倍）。
-    const isHolidayDay = rec.type === 'holiday' || (Holiday.isHoliday(key) && !makeup);
-    const isWeekendDay = !isHolidayDay && ((isWeekend(date) && !makeup) || rec.type === 'weekend');
-    if (isHolidayDay) return (normal + ot) * rateOf('holiday');
-    if (isWeekendDay) return (normal + ot) * rateOf('weekend');
+    const kind=workKind(rec,key);
+    if (kind==='holiday') return (normal+ot)*rateOf('holiday');
+    if (kind==='weekend') return rec.compensation==='timeoff' ? 0 : (normal+ot)*rateOf('weekend');
+    const paidOt=rec.compensation==='timeoff' ? 0 : ot;
     // 月薪制「固定整月发放」：正班工时已由整月底薪覆盖，这里只计加班差额。
     // 原实现在此又按小时发一遍正班工资，再叠加整月底薪，等于发放约 2 倍。
-    if (mode === 'salary' && settings.salaryFixedMode === 'monthly') return ot * rateOf('ot');
-    return normal * rateOf('normal') + ot * rateOf('ot');
+    if (mode === 'salary' && settings.salaryFixedMode === 'monthly') return paidOt * rateOf('ot');
+    return normal * rateOf('normal') + paidOt * rateOf('ot');
   }
   return { of, rateOf };
 }
@@ -1142,6 +1145,22 @@ function normalizeRecord(raw) {
   return rec;
 }
 
+function normalizeTaxHistory(raw) {
+  const out = {};
+  for (const [month, entry] of Object.entries(raw || {})) {
+    if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(month) || !entry || typeof entry !== 'object') continue;
+    const row = {};
+    for (const field of ['gross','priorBase','priorPaid','months']) {
+      const n = entry[field];
+      if (typeof n !== 'number' || !Number.isFinite(n)) continue;
+      row[field] = field === 'months' ? Math.max(1, Math.min(+month.slice(5), Math.trunc(n)))
+        : Math.max(field === 'priorBase' ? -1e8 : 0, Math.min(1e8, n));
+    }
+    if (Object.keys(row).length) out[month]=row;
+  }
+  return out;
+}
+
 function defaultSettings() { 
   return { 
     mode: 'hourly', salaryFixedMode: 'daily', normalRate: 0, holidayRate: 0, baseSalary: 0, performance: 0, 
@@ -1149,7 +1168,7 @@ function defaultSettings() {
     salaryNormal: 0, salaryOt: 0, salaryWeekend: 0, salaryHoliday: 0, rule: 'fixed', taxSpecial: {},
     // 以下三项随账号保存（服务端 normalizeSettings 已支持同名字段）
     calcSalary: { rate: 0, hours: 8, days: 21.75 },
-    taxUseCumulative: false,
+    taxUseCumulative:false,taxHistory:{},
     insuranceSalary: { pension: 8, medical: 2, unemployment: 0.5, fund: 5 }
   }; 
 }
@@ -1167,7 +1186,12 @@ function normalizeUserData(raw) {
     unemployment: clamp(ins.unemployment, 0, 50, 0), fund: clamp(ins.fund, 0, 50, 0),
   };
   // settings 也要归一：缓存/导入文件里的非法值（负数、字符串、NaN）不能直接进计算引擎
-  const rawSettings = Object.assign(defaultSettings(), src.settings);
+  const rawSettings=isObject(src.settings)?src.settings:{};
+  const taxSpecial={};
+  for (const {key} of SPECIAL_DEDUCTIONS) {
+    const v=rawSettings.taxSpecial?.[key];
+    if (typeof v==='number' && Number.isFinite(v)) taxSpecial[key]=clamp(v,0,100000,0);
+  }
   const settings = Object.assign(defaultSettings(), {
     mode: rawSettings.mode === 'salary' ? 'salary' : 'hourly',
     salaryFixedMode: rawSettings.salaryFixedMode === 'monthly' ? 'monthly' : 'daily',
@@ -1177,7 +1201,10 @@ function normalizeUserData(raw) {
     performance: clamp(rawSettings.performance, 0, 1000000, 0),
     salaryDays: clamp(rawSettings.salaryDays, 1, 31, 21.75),
     salaryHours: clamp(rawSettings.salaryHours, 1, 24, 8),
-    taxSpecial: (rawSettings.taxSpecial && typeof rawSettings.taxSpecial === 'object' && !Array.isArray(rawSettings.taxSpecial)) ? rawSettings.taxSpecial : {},
+    taxSpecial,taxHistory:normalizeTaxHistory(rawSettings.taxHistory),
+    ...Object.fromEntries(['salaryRateNormal','salaryRateOt','salaryRateWeekend','salaryRateHoliday'].map(k=>[k,clamp(rawSettings[k],0,10,defaultSettings()[k])])),
+    ...Object.fromEntries(['salaryNormal','salaryOt','salaryWeekend','salaryHoliday'].map(k=>[k,clamp(rawSettings[k],0,10000,0)])),
+    rule:rawSettings.rule==='monthly'?'monthly':'fixed',
     calcSalary: {
       rate: clamp(rawSettings.calcSalary && rawSettings.calcSalary.rate, 0, 10000, 0),
       hours: clamp(rawSettings.calcSalary && rawSettings.calcSalary.hours, 1, 24, 8),
@@ -1191,7 +1218,11 @@ function normalizeUserData(raw) {
       fund: clamp(rawSettings.insuranceSalary && rawSettings.insuranceSalary.fund, 0, 50, 5),
     },
   });
-  return { schemaVersion: SCHEMA_VERSION, records, settings, goal: clamp(src.goal, 0, 1000, 0), deleted: src.deleted && typeof src.deleted === 'object' ? src.deleted : {}, insurance };
+  const deleted={};
+  for (const [k,v] of Object.entries(src.deleted || {}))
+    if (isValidDateKey(k) && Number.isSafeInteger(v) && v>0) deleted[k]=Math.min(v,Date.now()+86400000);
+  return {schemaVersion:SCHEMA_VERSION,records,settings,goal:clamp(src.goal,0,1000,0),deleted,insurance,
+    epoch:src.epoch,dataRev:src.dataRev,accountId:src.accountId,legacyCacheEligible:src.legacyCacheEligible===true};
 }
 
 /* 网络与加密 */
@@ -1199,50 +1230,34 @@ function ApiError(msg, code, status, retryAfterMs) { const err = new Error(msg);
 const Api = {
   token: null,
   async call(action, payload, opts = {}) {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 25000);
-    // 允许调用方传入自己的 signal（如同步的 15s 超时、退出登录时取消在途请求），
-    // 原实现把外层 signal 写进形参却被忽略，超时永远不会中断请求。
-    const outer = opts && opts.signal;
-    const signal = outer && typeof AbortSignal !== 'undefined' && typeof AbortSignal.any === 'function'
-      ? AbortSignal.any([outer, ctrl.signal])
-      : ctrl.signal;
+    const generation=Session.generation;
+    const ctrl=new AbortController();
+    const timer=setTimeout(()=>ctrl.abort(),25000);
     try {
-      const res = await fetch(API_BASE, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}) },
-        body: JSON.stringify({ action, ...payload }), signal, cache: 'no-store'
-      });
-      clearTimeout(timer);
-      // 服务端在剩余有效期 < 3 天时会下发 X-Refresh-Token，这里接住并落盘，
-      // 否则 7 天到期必然掉线（原实现从不读取该响应头）。
-      const refreshed = res.headers && typeof res.headers.get === 'function'
-        ? res.headers.get('X-Refresh-Token') : null;
-      if (refreshed && refreshed !== this.token) {
-        this.token = refreshed;
-        if (typeof Session !== 'undefined' && Session.username) Session.set(Session.username, refreshed);
-      }
-      const text = await res.text();
-      let data = {}; try { data = JSON.parse(text); } catch(e) { data = { error: text.slice(0, 200) }; }
-      if (!res.ok) {
-        if (res.status === 404) throw ApiError(data.error || '未找到', 'USER_NOT_FOUND', 404);
-        if (res.status === 401 || res.status === 403) throw ApiError('登录失效', 'UNAUTHORIZED', res.status);
-        const detail = typeof data.detail === 'string' && data.detail ? '：' + data.detail : '';
-        const retryHeader = res.headers && res.headers.get ? res.headers.get('Retry-After') : null;
-        let retryAfterMs = 0;
-        if (retryHeader) {
-          const seconds = Number(retryHeader);
-          retryAfterMs = Number.isFinite(seconds) ? seconds * 1000 : Math.max(0, Date.parse(retryHeader) - Date.now());
-        }
-        if (res.status >= 500 || res.status === 429) throw ApiError((data.error || '服务异常') + detail, data.code || 'RETRYABLE', res.status, retryAfterMs);
-        throw ApiError(data.error || '请求失败', data.code || 'FATAL', res.status);
-      }
+      const res=await fetch(API_BASE,{method:'POST',headers:{'Content-Type':'application/json',
+        ...(this.token?{Authorization:'Bearer '+this.token}:{})},body:JSON.stringify({action,...payload,protocol:64}),
+        signal:ctrl.signal,cache:'no-store'});
+      const raw=await res.text();
+      if (Session.generation!==generation) throw ApiError('会话已更换','STALE_SESSION',0);
+      let data;
+      try {data=JSON.parse(raw);} catch {}
+      if (!res.ok) throw ApiError(data?.error || '请求失败',data?.code || 'HTTP_ERROR',res.status,num(res.headers.get('Retry-After'))*1000);
+      let valid=isObject(data) && data.success===true;
+      if (action==='getData') valid=validSnapshot(data) && data.accountId===Session.accountId;
+      if (action==='clearData') valid=valid && validSnapshot(data.data) && data.data.accountId===Session.accountId;
+      if (action==='setData') valid=valid && validSnapshot(data.delta) && data.delta.accountId===Session.accountId &&
+        data.delta.dataRev===payload.expected.rev+1 && data.delta.dataRev===data.dataRev && data.delta.epoch===payload.expected.epoch;
+      if (action==='login') valid=valid && typeof data.token==='string' && /^[0-9a-f]{32}$/.test(data.accountId);
+      if (action==='getSalt') valid=valid && typeof data.salt==='string' && typeof data.kdf==='string';
+      if (!valid) throw ApiError('未收到有效回执，待传内容已保留','BAD_RESPONSE',502);
+      const refreshed=res.headers.get('X-Refresh-Token');
+      if (refreshed && Session.token) Session.refresh(refreshed);
       return data;
     } catch(e) {
-      clearTimeout(timer);
-      if (e.name === 'AbortError') throw ApiError('请求超时', 'TIMEOUT', 0);
-      if (!e.code) throw ApiError('无法连接服务器', 'NETWORK', 0);
+      if (e.name==='AbortError') throw ApiError('请求超时','TIMEOUT',0);
+      if (!e.code) throw ApiError('无法连接服务器','NETWORK',0);
       throw e;
-    }
+    } finally {clearTimeout(timer);}
   },
   async deriveHash(password, salt, kdf, iterations) {
     if (kdf === 'PBKDF2-SHA256') {
@@ -1277,170 +1292,201 @@ const Api = {
   },
   register(username, hash, salt, iterations) { return this.call('register', { username, hash, salt, kdf: 'PBKDF2-SHA256', iterations }); },
   getData(username) { return this.call('getData', { username }); },
-  setData(username, data, settingsTouched, signal) { return this.call('setData', { username, data, settingsTouched }, { signal }); },
+  async setData(username,data,settingsTouched,expected) {
+    const base=Store.base;
+    const {delta}=await this.call('setData',{username,data,settingsTouched,expected});
+    const records={...base.records},deleted={...base.deleted};
+    for (const k of [...Object.keys(data.records),...Object.keys(data.deleted)]) {delete records[k];delete deleted[k];}
+    return {data:{...delta,records:Object.assign(records,delta.records),deleted:Object.assign(deleted,delta.deleted)}};
+  },
   deleteUser(username) { return this.call('deleteUser', { username }); },
-  clearData(username) { return this.call('clearData', { username }); },
+  clearData(username,expected) {return this.call('clearData',{username,expected});},
   changePassword(username, oldHash, newHash, newSalt, iterations) { return this.call('changePassword', { username, oldHash, newHash, newSalt, iterations }); }
 };
 
 /* Store */
-const Store = {
-  state: defaultUserData(), rev: 0, syncStatus: 'idle', settingsDirty: false, deleted: {}, inflight: null,
-  lastSyncedAt: 0, retryAttempt: 0, _retryTimer: null, _cachePending: false,
-  mutate(fn) {
-    if (fn(this.state) === false) return;
-    this.rev++; this.persist(); renderAll(); this.scheduleSave();
-  },
-  reconcile(remote, opts = {}) {
-    const next = normalizeUserData(remote);
-    const serverDeleted = remote.deleted || {};
-    for (const k in serverDeleted) if (num(serverDeleted[k]) > num(this.deleted[k])) this.deleted[k] = num(serverDeleted[k]);
-    const merged = Object.assign({}, next.records);
-    for (const k in this.state.records) {
-      const local = this.state.records[k], server = merged[k];
-      if (!server || num(local.updatedAt) >= num(server.updatedAt)) merged[k] = local;
+function isObject(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+function copy(v) { return JSON.parse(JSON.stringify(v)); }
+function prefsOf(s) { return {settings:s.settings,goal:s.goal,insurance:s.insurance}; }
+function diffPrefs(before,after) {
+  if (isObject(before) && isObject(after)) {
+    const patch={};
+    for (const k of new Set([...Object.keys(before),...Object.keys(after)])) {
+      const val=diffPrefs(before[k],after[k]);
+      if (val!==undefined) patch[k]=val;
     }
-    for (const k in this.deleted) {
-      const rec = merged[k];
-      if (rec && num(this.deleted[k]) >= num(rec.updatedAt)) delete merged[k];
-    }
-    next.records = merged;
-    if (opts.prefsDirty || num(remote.dataRev) === 0) {
-      next.settings = this.state.settings; next.goal = this.state.goal; next.insurance = this.state.insurance;
-    }
-    this.state = next; this.persist();
-    if (!opts.silent) renderAll();
-    if (typeof syncSettingsUI === 'function') syncSettingsUI();
+    return Object.keys(patch).length ? patch : undefined;
+  }
+  if (before!==after) return after===undefined ? null : after;
+}
+function applyPrefs(target,patch) {
+  for (const [key,val] of Object.entries(patch || {})) {
+    if (['constructor','prototype','__proto__'].includes(key)) continue;
+    if (val===null) delete target[key];
+    else if (isObject(val)) {
+      if (!isObject(target[key])) target[key]={};
+      applyPrefs(target[key],val);
+    } else target[key]=val;
+  }
+}
+function changesBetween(base,current) {
+  const records={},deleted={};
+  for (const [k,r] of Object.entries(current.records)) {
+    if (JSON.stringify(base.records[k])!==JSON.stringify(r)) records[k]=r;
+  }
+  for (const [k,at] of Object.entries(current.deleted)) if (base.deleted[k]!==at) deleted[k]=at;
+  return {records,deleted,prefs:diffPrefs(prefsOf(base),prefsOf(current))};
+}
+function hasChanges(edits) {
+  return !!(edits.prefs || Object.keys(edits.records || {}).length || Object.keys(edits.deleted || {}).length);
+}
+function applyChanges(base,edits) {
+  const s=copy(base);
+  for (const [k,r] of Object.entries(edits.records || {})) {
+    if (!isValidDateKey(k) || !isObject(r) || s.records[k]?.updatedAt>r.updatedAt || s.deleted[k]>=r.updatedAt) continue;
+    s.records[k]={...r}; delete s.deleted[k];
+  }
+  for (const [k,at] of Object.entries(edits.deleted || {})) {
+    if (!isValidDateKey(k) || !Number.isSafeInteger(at) || at<=0 || s.records[k]?.updatedAt>at || s.deleted[k]>at) continue;
+    delete s.records[k]; s.deleted[k]=at;
+  }
+  applyPrefs(s,edits.prefs);
+  return s;
+}
+function validSnapshot(s) {
+  return isObject(s) && /^[0-9a-f]{32}$/.test(s.accountId || '') && Number.isSafeInteger(s.epoch) && s.epoch>0 &&
+    Number.isSafeInteger(s.dataRev) && s.dataRev>=0 && isObject(s.records) && isObject(s.deleted) &&
+    isObject(s.settings) && isObject(s.insurance) && typeof s.goal==='number';
+}
+function nextEditTime(key) {
+  return Math.max(Date.now(),(Store.state.records[key]?.updatedAt || 0)+1,(Store.deleted[key] || 0)+1);
+}
+const Store={
+  base:null,state:defaultUserData(),syncStatus:'idle',inflight:null,paused:false,cacheOK:true,
+  settingsDirty:false,_cachePending:false,retryAttempt:0,
+  get deleted(){return this.state.deleted;},
+  get cacheKey(){return 'wc64_cache_'+Session.accountId;},
+  reset(){
+    clearTimeout(this.saveTimer);this.cancelRetry();
+    this.state=defaultUserData();this.base=null;this.inflight=null;this.paused=false;
+    this.settingsDirty=false;this._cachePending=false;this.cacheOK=true;this.syncStatus='idle';
   },
-  persist() {
-    if (!Session.username) return;
-    safeSet(CACHE_PREFIX + Session.username, JSON.stringify({
-      state: this.state, deleted: this.deleted, dirty: this.settingsDirty === true,
-      pending: this._cachePending || this.settingsDirty || this.syncStatus === 'pending' || this.syncStatus === 'error',
-      lastSyncedAt: this.lastSyncedAt || 0,
-    }));
+  mutate(fn){
+    if (this.paused || !this.base || fn(this.state)===false) return;
+    this.scheduleSave();renderAll();
   },
-  load() {
-    if (!Session.username) return false;
-    const parsed = safeJson(CACHE_PREFIX + Session.username);
-    if (parsed && parsed.state) {
-      this.state = normalizeUserData(parsed.state);
-      this.deleted = parsed.deleted || {};
-      this.settingsDirty = parsed.dirty === true;
-      // 旧缓存没有 pending 标记，按可能存在未上传数据处理，首次登录安全补传一次。
-      this._cachePending = parsed.pending === undefined ? true : parsed.pending === true;
-      this.lastSyncedAt = Math.max(0, num(parsed.lastSyncedAt));
-      const cutoff = Date.now() - 30 * 86400000;
-      for (const k in this.deleted) if (num(this.deleted[k]) < cutoff) delete this.deleted[k];
-      this.rev++;
-      return true;
+  persist(){
+    if (!this.base || !Session.accountId) return;
+    const edits=changesBetween(this.base,this.state);
+    this._cachePending=hasChanges(edits);this.settingsDirty=!!edits.prefs;
+    const ok=safeSet(this.cacheKey,JSON.stringify({base:this.base,edits}));
+    if (!ok && this.cacheOK) toast('无法写入本机缓存，请先导出待传数据');
+    this.cacheOK=ok;
+  },
+  load(){
+    const cached=safeJson(this.cacheKey);
+    if (!validSnapshot(cached?.base) || cached.base.accountId!==Session.accountId) return false;
+    this.base=normalizeUserData(cached.base);
+    this.state=normalizeUserData(applyChanges(this.base,cached.edits || {}));
+    this._cachePending=hasChanges(changesBetween(this.base,this.state));
+    return true;
+  },
+  accept(raw,edits){
+    if (!validSnapshot(raw) || raw.accountId!==Session.accountId) throw ApiError('服务器快照无效','BAD_RESPONSE',502);
+    if (this.base && this.base.epoch!==raw.epoch) {
+      if (hasChanges(edits)) {
+        if (!safeSet(this.cacheKey+'_recovery',JSON.stringify(this.state))) throw ApiError('请先导出本机数据，再同步','LOCAL_STORAGE',0);
+        toast('云端已清空，可在导出菜单找回清空前的本机待传记录');
+      }
+      edits={};
     }
-    this._cachePending = false; this.lastSyncedAt = 0; this.settingsDirty = false;
-    return false;
+    this.base=normalizeUserData(raw);this.state=applyChanges(this.base,edits);
+    this.persist();renderAll();syncSettingsUI();
   },
-  scheduleSave() {
-    this.rev++;
+  scheduleSave(){
+    if (!this.base || this.paused) return;
+    this.syncStatus='pending';this.persist();clearTimeout(this.saveTimer);
+    this.saveTimer=setTimeout(()=>this.flush(),500);updateSyncUI();
+  },
+  cancelRetry(){clearTimeout(this.retryTimer);this.retryTimer=null;this.retryAttempt=0;},
+  retry(e){
+    if (this.paused || this.retryTimer) return;
+    const delay=Math.max(e?.retryAfterMs || 0,Math.min(60000,1500*2**Math.min(this.retryAttempt++,6)));
+    this.retryTimer=setTimeout(()=>{this.retryTimer=null;this.flush();},delay);
+  },
+  async flush(){
+    if (!Session.token || this.paused) return false;
+    if (this.inflight) return this.inflight;
     clearTimeout(this.saveTimer);
-    this._cachePending = true;
-    this.syncStatus = 'pending';
-    this.persist();
-    this.saveTimer = setTimeout(() => this.flush(), 500);
-    updateSyncUI();
+    const generation=Session.generation;
+    const task=this.sync(generation);this.inflight=task;
+    try {return await task;} finally {
+      if (this.inflight===task) this.inflight=null;
+      if (Session.generation===generation) updateSyncUI();
+    }
   },
-  cancelRetry() {
-    if (this._retryTimer) { clearTimeout(this._retryTimer); this._retryTimer = null; }
-    this.retryAttempt = 0;
-  },
-  scheduleRetry(error) {
-    if (this._retryTimer) return;
-    this.retryAttempt = Math.min(8, (this.retryAttempt || 0) + 1);
-    const base = Math.min(60000, 2000 * Math.pow(2, this.retryAttempt - 1));
-    const jittered = Math.round(base * (0.8 + Math.random() * 0.4));
-    const retryAfter = Math.max(0, Number(error && error.retryAfterMs) || 0);
-    const delay = Math.min(300000, Math.max(jittered, retryAfter));
-    this._retryTimer = setTimeout(() => { this._retryTimer = null; this.flush(); }, delay);
-  },
-  async flush() {
-    if (!Session.token) return false;
-    if (this.inflight) { this.dirtyAgain = true; return this.inflight; }
-    clearTimeout(this.saveTimer);
-    this.syncStatus = 'saving'; updateSyncUI();
-
-    const task = (async () => {
-      let succeeded = false;
-      let drained = false;
-      for (let pass = 0; pass < 6; pass++) {
-        this.dirtyAgain = false;
-        const snapshotRev = this.rev;
-        const touched = this.settingsDirty;
-        const startedAt = Date.now();
-        const ctrl = new AbortController();
-        const timeoutId = setTimeout(() => ctrl.abort(), 20000);
-        const since = this.lastSyncedAt || 0;
-        const payload = {
-          records: {}, deleted: this.deleted,
-          settings: this.state.settings, goal: this.state.goal,
-          insurance: this.state.insurance || defaultInsurance(),
-        };
-        for (const k in this.state.records) {
-          const rec = this.state.records[k];
-          if (!since || num(rec.updatedAt) >= since) payload.records[k] = rec;
+  async sync(generation){
+    const current=()=>Session.generation===generation && !this.paused;
+    this.syncStatus='saving';updateSyncUI();
+    try {
+      let read=!this.base || !hasChanges(changesBetween(this.base,this.state));
+      for (let pass=0;pass<8 && current();pass++) {
+        if (read) {
+          const remote=await Api.getData(Session.username);
+          if (!current()) return false;
+          this.accept(remote,this.base ? changesBetween(this.base,this.state) : {});
+          read=false;
         }
+        const edits=changesBetween(this.base,this.state);
+        if (!hasChanges(edits)) {this.cancelRetry();this.syncStatus='synced';this.persist();return true;}
+        const part={records:Object.fromEntries(Object.entries(edits.records).slice(0,64)),
+          deleted:Object.fromEntries(Object.entries(edits.deleted).slice(0,128)),prefs:edits.prefs};
+        const sent=applyChanges(this.base,part);
+        const payload={records:part.records,deleted:part.deleted};
+        if (part.prefs) Object.assign(payload,prefsOf(sent));
         try {
-          const res = await Api.setData(Session.username, payload, touched, ctrl.signal);
-          clearTimeout(timeoutId);
-          if (touched && this.rev === snapshotRev) this.settingsDirty = false;
-          this.lastSyncedAt = startedAt;
-          if (res.data) this.reconcile(res.data, { silent: this.rev !== snapshotRev });
-          succeeded = true;
-          this._lastErrorCode = null;
-          if (this.rev === snapshotRev && !this.dirtyAgain) { drained = true; break; }
-          this.syncStatus = 'saving'; updateSyncUI();
-        } catch (e) {
-          clearTimeout(timeoutId);
-          if (e.name === 'AbortError' || e.code === 'TIMEOUT') toast('网络超时，已安排后台重试');
-          if (e.code === 'UNAUTHORIZED') { forceLogout(); return false; }
-          if (e.code && e.code !== 'TIMEOUT' && e.code !== 'NETWORK' && this._lastErrorCode !== e.code) {
-            this._lastErrorCode = e.code;
-            toast('同步失败：' + (e.message || '服务异常') + '（' + e.code + '）');
-          }
-          this.syncStatus = 'pending';
-          this._cachePending = true;
-          this.persist();
-          this.scheduleRetry(e);
-          return false;
+          const result=await Api.setData(Session.username,payload,!!part.prefs,{epoch:this.base.epoch,rev:this.base.dataRev});
+          if (!current()) return false;
+          this.accept(result.data,changesBetween(sent,this.state));
+        } catch(e) {
+          if (e.code!=='SYNC_CONFLICT') throw e;
+          read=true;
         }
       }
-      if (succeeded && drained) {
-        clearTimeout(this.saveTimer);
-        this._cachePending = false;
-        this.syncStatus = 'synced';
-        this.cancelRetry();
-        this.persist();
-        return true;
-      }
-      this.syncStatus = 'pending'; this._cachePending = true; this.persist();
-      if (succeeded) this.saveTimer = setTimeout(() => this.flush(), 500);
-      else this.scheduleRetry();
-      return false;
-    })();
-
-    this.inflight = task;
-    try { return await task; }
-    finally { if (this.inflight === task) this.inflight = null; updateSyncUI(); }
+      if (current()) {this.syncStatus='pending';this.retry();}
+    } catch(e) {
+      if (!current()) return false;
+      if (e.status===401 || e.code==='USER_NOT_FOUND') {forceLogout();return false;}
+      this.syncStatus='error';this.persist();toast(e.message);
+      if (e.status>=500 || e.status===429 || ['TIMEOUT','NETWORK'].includes(e.code)) this.retry(e);
+    }
+    return false;
+  }
+};
+const Session={
+  generation:0,token:null,username:null,accountId:null,
+  init(){
+    try {const old=JSON.parse(sessionStorage.getItem('wc64_session') || 'null');
+      if (old?.token && /^[0-9a-f]{32}$/.test(old.accountId)) this.set(old.username,old.token,old.accountId);
+    } catch {}
+    safeRemove(SESSION_KEY);safeRemove(USER_KEY);
+  },
+  set(username,token,accountId){this.generation++;this.username=username;this.accountId=accountId;this.refresh(token);},
+  refresh(token){
+    this.token=token;Api.token=token;
+    try {sessionStorage.setItem('wc64_session',JSON.stringify({username:this.username,token,accountId:this.accountId}));} catch {}
+  },
+  clear(){
+    this.generation++;this.username=null;this.accountId=null;this.token=null;Api.token=null;
+    try {sessionStorage.removeItem('wc64_session');} catch {}
   }
 };
 
-const Session = {
-  username: null, token: null,
-  init() { this.username = safeGet(USER_KEY); this.token = safeGet(SESSION_KEY); Api.token = this.token; },
-  set(u, t) { this.username = u; this.token = t; Api.token = t; safeSet(USER_KEY, u); safeSet(SESSION_KEY, t); },
-  clear() { this.username = null; this.token = null; Api.token = null; safeRemove(USER_KEY); safeRemove(SESSION_KEY); }
-};
-
 function updateSyncUI() {
+  for (const id of ['pageRecord','pageStats','pageCalculator']) byId(id).inert=!Store.base;
+  for (const id of ['openImportBtn','openExportBtn','clearAllBtn']) byId(id).disabled=!Store.base;
   const dot = byId('syncDot'), txt = byId('syncText'), pill = byId('syncPill');
-  const label = { idle: '已同步', synced: '已同步', saving: '同步中', pending: '待上传', error: '失败' }[Store.syncStatus] || '已连接';
+  const label = { idle: '等待读取', synced: '已同步', saving: '同步中', pending: '待上传', error: '失败' }[Store.syncStatus] || '已连接';
   // 把内部状态映射成 CSS 类名：idle 等同于 synced，saving 对应 .saving
   const uiState = Store.syncStatus === 'idle' ? 'synced' : Store.syncStatus;
   if (dot && txt) {
@@ -1462,8 +1508,8 @@ let draft = {};
 
 function getAutoType(key) {
   const d = parseDateKey(key);
-  if (Holiday.isHoliday(key) && !Holiday.isWorkday(key)) return 'holiday';
-  if (isWeekend(d) && !Holiday.isWorkday(key)) return 'weekend';
+  if (STATUTORY.has(key)) return 'holiday';
+  if (!Holiday.isWorkday(key) && (Holiday.isHoliday(key) || isWeekend(d))) return 'weekend';
   return 'normal';
 }
 
@@ -1474,8 +1520,11 @@ function aggregateMonth(year, month, records, settings) {
 
   for (const k in records) {
     const r = records[k];
-    if (r.compensation === 'timeoff' && r.leave === 'none') timeoffEarned += num(r.normal) + num(r.ot);
-    if (r.leave === 'timeoff') timeoffUsed += num(r.deductHours) || 8;
+    if (r.compensation==='timeoff' && r.leave==='none') {
+      const kind=workKind(r,k);
+      if (kind!=='holiday') timeoffEarned+=num(r.ot)+(kind==='weekend'?num(r.normal):0);
+    }
+    if (r.leave === 'timeoff') timeoffUsed += num(r.deductHours ?? 8);
   }
 
   for (const key in records) {
@@ -1490,8 +1539,7 @@ function aggregateMonth(year, month, records, settings) {
     totalHours += dayHours;
     totalIncome += engine.of(rec, d);
 
-    const makeup = Holiday.isWorkday(key);
-    if ((isWeekend(d) && !makeup) || rec.type === 'weekend' || Holiday.isHoliday(key) || rec.type === 'holiday') {
+    if (workKind(rec,key)!=='normal') {
       cat.ot += num(rec.normal) + num(rec.ot);
     } else {
       cat.normal += num(rec.normal);
@@ -1533,7 +1581,7 @@ function ensureCalCells(grid) {
   calCells = [];
   calSig = [];
   for (var i = 0; i < CAL_CELLS; i++) {
-    var cell = document.createElement('div');
+    var cell = document.createElement('button');cell.type='button';
     cell.className = 'day';
     cell.setAttribute('role', 'gridcell');
     var numEl = document.createElement('span');
@@ -1564,6 +1612,16 @@ function ensureCalCells(grid) {
     if (!key || key === selectedDate) return;
     selectedDate = key;
     renderAll();
+  });
+  grid.addEventListener('keydown',e=>{
+    const offset={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[e.key];
+    if (!offset || !e.target?.dataset?.key) return;
+    e.preventDefault();
+    const d=parseDateKey(e.target.dataset.key); d.setDate(d.getDate()+offset);
+    const key=formatDateKey(d);
+    if (!isValidDateKey(key)) return;
+    selectedDate=key; currentDate=new Date(d.getFullYear(),d.getMonth(),1);
+    renderAll();calCells.find(cell=>cell.dataset.key===key)?.focus();
   });
   return calCells;
 }
@@ -1640,6 +1698,7 @@ function renderCalendar(s, todayKey) {
     badgeEl.children[1].style.display = badgeState === 'dot' ? '' : 'none';
     badgeEl.style.display = badgeState ? '' : 'none';
     if (cell.dataset) cell.dataset.key = isMuted ? '' : key;
+    cell.disabled=isMuted;cell.tabIndex=key===selectedDate?0:-1; cell.setAttribute('aria-label',key+' '+sub);
     cell.setAttribute('aria-selected', key === selectedDate ? 'true' : 'false');
   }
 }
@@ -1681,7 +1740,7 @@ function renderAll() {
       </div>
       
       ${selectedRec.leave === 'timeoff' 
-        ? `<div class="detail-row"><span class="detail-label">调休扣除</span><span class="detail-value" style="color:var(--sys-blue)">${selectedRec.deductHours || 8} h</span></div>`
+        ? `<div class="detail-row"><span class="detail-label">调休扣除</span><span class="detail-value" style="color:var(--sys-blue)">${selectedRec.deductHours ?? 8} h</span></div>`
         : `<div class="detail-row"><span class="detail-label">正班工时</span><span class="detail-value">${round1(selectedRec.normal)} h</span></div>
            <div class="detail-row"><span class="detail-label">加班工时</span><span class="detail-value">${round1(selectedRec.ot)} h</span></div>`
       }
@@ -1786,10 +1845,7 @@ function shiftMonth(delta) {
     selectedDate = formatDateKey(currentDate);
   }
   renderAll();
-  if (byId('pageCalculator').classList.contains('active') && byId('calcTax').classList.contains('active')) {
-    byId('taxIncome').value = 0;
-    document.querySelector('[data-tab="tax"]').click();
-  }
+  fillTaxIncomeIfEmpty(); calcTax();
 }
 byId('prevMonth').onclick = () => shiftMonth(-1);
 byId('nextMonth').onclick = () => shiftMonth(1);
@@ -1802,6 +1858,8 @@ byId('addRecordBtn').onclick = () => {
   
   let baseDraft = rec ? { ...rec } : { shift: 'day', type: autoType, normal: isRest ? 0 : 8, ot: isRest ? 8 : 0, leave: 'none', compensation: 'pay', note: '', deductHours: 8 };
   
+  if (rec && baseDraft.type==='holiday' && Holiday.isHoliday(selectedDate) && autoType==='weekend') baseDraft.type='weekend';
+  if (rec && baseDraft.type==='weekend' && Holiday.isWorkday(selectedDate)) baseDraft.type='normal';
   if (baseDraft.type === 'normal' && isRest) {
     baseDraft.type = autoType;
     baseDraft.ot += baseDraft.normal;
@@ -1817,7 +1875,7 @@ byId('addRecordBtn').onclick = () => {
 byId('quickPunchBtn').onclick = () => {
   // 已有工时/备注时二次确认，避免一次误触把当天记录（尤其备注）瞬间覆盖
   const prev = Store.state.records[selectedDate];
-  const hasContent = Boolean(prev) && (num(prev.normal) > 0 || num(prev.ot) > 0 || (prev.note || '').trim());
+  const hasContent = Boolean(prev) && (prev.leave!=='none' || num(prev.normal) > 0 || num(prev.ot) > 0 || (prev.note || '').trim());
   if (hasContent) {
     const desc = prev.leave !== 'none' ? (LEAVE_NAMES[prev.leave] || '请假')
       : `${round1(num(prev.normal) + num(prev.ot))}h${(prev.note || '').trim() ? ' + 备注' : ''}`;
@@ -1825,9 +1883,9 @@ byId('quickPunchBtn').onclick = () => {
   }
   const autoType = getAutoType(selectedDate);
   const isRest = autoType === 'weekend' || autoType === 'holiday';
-  Store.mutate(s => s.records[selectedDate] = { 
-    shift: 'day', type: autoType, normal: isRest ? 0 : 8, ot: isRest ? 8 : 0, leave: 'none', compensation: 'pay', note: '', deductHours: 8, updatedAt: Date.now() 
-  });
+  Store.mutate(s => {const stamp=nextEditTime(selectedDate); delete s.deleted[selectedDate]; s.records[selectedDate]={
+    shift: 'day', type: autoType, normal: isRest ? 0 : 8, ot: isRest ? 8 : 0, leave: 'none', compensation: 'pay', note: '', deductHours: 8, updatedAt:stamp
+  };});
   toast('打卡成功');
 };
 
@@ -1851,15 +1909,18 @@ byId('quick8hBtn').onclick = () => {
 byId('clockSaveBtn').onclick = () => {
   draft.note = byId('noteInput').value.slice(0, 500);
   
+  if (draft.leave==='none' && draft.normal+draft.ot>24) {toast('正班与加班合计不能超过 24 小时');return;}
+  if (draft.leave==='none' && draft.compensation==='timeoff' && workKind(draft,selectedDate)==='holiday') {
+    toast('法定节假日请选择折现计薪');return;
+  }
   if (draft.leave === 'timeoff') {
     draft.deductHours = clamp(byId('timeoffDeduct').value, 0, 24, 8);
   }
   
   if (draft.leave === 'none' && draft.normal === 0 && draft.ot === 0 && !draft.note) {
     Store.mutate(s => {
-      const oldRec = s.records[selectedDate];
       // 删除时间戳必须碾压旧记录，否则服务端会认为旧记录更新
-      const delTime = Math.max(Date.now(), oldRec ? oldRec.updatedAt + 1000 : 0);
+      const delTime=nextEditTime(selectedDate);
       delete s.records[selectedDate];
       if (s.deleted) delete s.deleted[selectedDate];
       // 关键：墓碑必须写进 Store.deleted —— 同步链路上只认它。
@@ -1868,12 +1929,17 @@ byId('clockSaveBtn').onclick = () => {
       Store.deleted[selectedDate] = delTime;
     });
   } else {
-    Store.mutate(s => s.records[selectedDate] = { ...draft, updatedAt: Date.now() });
+    Store.mutate(s=>{
+      const stamp=nextEditTime(selectedDate);delete s.deleted[selectedDate];
+      s.records[selectedDate]=normalizeRecord({...draft,updatedAt:stamp});
+    });
   }
   byId('clockModal').classList.remove('show');
   toast('已保存');
 };
 
+byId('noteInput').addEventListener('input',e=>{draft.note=e.target.value;});
+byId('timeoffDeduct').addEventListener('input',e=>{draft.deductHours=clamp(e.target.value,0,24,8);});
 function syncClockUI() {
   byId('valNormal').textContent = draft.normal.toFixed(1) + ' H';
   byId('valOt').textContent = draft.ot.toFixed(1) + ' H';
@@ -1895,7 +1961,7 @@ function syncClockUI() {
   const isTimeoff = draft.leave === 'timeoff';
   byId('timeoffDeductGroup').classList.toggle('hidden', !isTimeoff);
   if (isTimeoff && document.activeElement !== byId('timeoffDeduct')) {
-     byId('timeoffDeduct').value = draft.deductHours || 8;
+     byId('timeoffDeduct').value = draft.deductHours ?? 8;
   }
 }
 
@@ -1943,13 +2009,10 @@ function renderSpecialDeductions() {
   // 用户正在列表里输入金额时不要重建 DOM（否则焦点与光标全部丢失）
   if (document.activeElement && document.activeElement.closest && document.activeElement.closest('.deduction-item')) return;
   const taxSpecial = Store.state.settings.taxSpecial || {};
-  const activeKey = document.activeElement && document.activeElement.closest('.deduction-item') ? document.activeElement.closest('.deduction-item').dataset.key : null;
 
   updateDeductionSummary();
   list.innerHTML = SPECIAL_DEDUCTIONS.map(item => {
     const isChecked = taxSpecial[item.key] !== undefined;
-    const isActive = activeKey === item.key;
-    const val = isChecked ? taxSpecial[item.key] : item.default;
     
     return `
       <div class="deduction-item ${isChecked ? 'active' : ''}" data-key="${item.key}">
@@ -1959,11 +2022,15 @@ function renderSpecialDeductions() {
         </div>
         <div class="deduction-amount">
           <span>¥</span>
-          <input type="number" value="${isActive ? document.activeElement.value : val}" step="100" ${isChecked ? '' : 'disabled'}>
+          <input type="number"  step="100" ${isChecked ? '' : 'disabled'}>
         </div>
       </div>
     `;
   }).join('');
+  for (const item of list.querySelectorAll('.deduction-item')) {
+    const def=SPECIAL_DEDUCTIONS.find(d=>d.key===item.dataset.key);
+    item.querySelector('input').value=taxSpecial[def.key] ?? def.default;
+  }
 }
 
 byId('taxSpecialToggle').onclick = () => {
@@ -2055,7 +2122,6 @@ function applyInsuranceForMode(mode) {
   if (INSURANCE_KEYS.every((k) => num(cur[k]) === target[k])) return false;
   Store.state.insurance = target;
   Store.settingsDirty = true;
-  Store.persist();
   Store.scheduleSave();
   return true;
 }
@@ -2093,7 +2159,6 @@ function persistInsuranceInputs() {
   if (!changed) return;
   Store.state.insurance = ins;
   Store.settingsDirty = true;
-  Store.persist();
   Store.scheduleSave();
 }
 function syncSettingsUI() {
@@ -2144,7 +2209,6 @@ document.querySelectorAll('#modeSwitch button').forEach(b => b.onclick = () => {
   Store.state.settings.mode = mode;
   Store.settingsDirty = true;
   applyInsuranceForMode(mode);
-  Store.persist();
   Store.scheduleSave();
   syncCalcSalaryUI();
   syncInsuranceUI();
@@ -2162,18 +2226,12 @@ document.querySelectorAll('.calc-tab').forEach(tab => tab.onclick = () => {
   byId('calc' + tab.dataset.tab.charAt(0).toUpperCase() + tab.dataset.tab.slice(1)).classList.add('active');
   if (byId('calcPageTitle')) byId('calcPageTitle').textContent = tab.dataset.tab === 'tax' ? '个税计算' : '薪资测算';
   
-  if (tab.dataset.tab === 'tax') {
-    const sum = aggregateMonth(currentDate.getFullYear(), currentDate.getMonth(), Store.state.records, Store.state.settings);
-    if (Number(byId('taxIncome').value) === 0 && sum.totalIncome > 0) {
-      byId('taxIncome').value = Math.round(sum.totalIncome * 100) / 100;
-      calcTax();
-    }
-  }
+  if (tab.dataset.tab==='tax') {fillTaxIncomeIfEmpty();calcTax();}
 });
 ['taxIncome','taxPension','taxMedical','taxUnemployment','taxFund'].forEach(id => {
   byId(id).addEventListener('input', e => {
     sanitizeNumericInput(e.target);
-    if (id !== 'taxIncome') persistInsuranceInputs();   // 比例纳入用户数据，刷新/换设备不再丢
+    if (id==='taxIncome') saveTaxEntry('gross',e.target); else persistInsuranceInputs();   // 比例纳入用户数据，刷新/换设备不再丢
     calcTax();
   });
 });
@@ -2193,7 +2251,6 @@ function persistSalaryInputs() {
   if (!changed) return;
   Object.assign(s, next);
   Store.settingsDirty = true;
-  Store.persist();
   Store.scheduleSave();
 }
 ['inNormal','inHoliday','inBaseSalary','inPerformance','inSalaryDays','inSalaryHours'].forEach((id) => {
@@ -2208,7 +2265,6 @@ function persistSalaryInputs() {
 byId('inSalaryFixedMode').addEventListener('change', () => {
   Store.state.settings.salaryFixedMode = byId('inSalaryFixedMode').value === 'monthly' ? 'monthly' : 'daily';
   Store.settingsDirty = true;
-  Store.persist();
   Store.scheduleSave();
   renderAll();
 });
@@ -2216,14 +2272,12 @@ byId('goalInput').addEventListener('input', (e) => {
   sanitizeNumericInput(e.target);
   Store.state.goal = clamp(e.target.value, 0, 1000, 0);
   Store.settingsDirty = true;
-  Store.persist();
   Store.scheduleSave();
   renderAll();
 });
 byId('taxUseCumulative').addEventListener('change', () => {
   Store.state.settings.taxUseCumulative = byId('taxUseCumulative').checked === true;
   Store.settingsDirty = true;
-  Store.persist();
   Store.scheduleSave();
   calcTax();
 });
@@ -2242,6 +2296,7 @@ function calcTax() {
   let tax = 0;
 
   const useCumulative = byId('taxUseCumulative').checked;
+  byId('taxOpening').classList.toggle('hidden',!useCumulative);
   
   if (!useCumulative) {
     taxable = Math.max(0, gross - insTotal - specialTotal - 5000);
@@ -2255,28 +2310,16 @@ function calcTax() {
     tax = Math.max(0, taxable * rate - quick);
     byId('dtRate').textContent = (rate * 100).toFixed(0) + '%';
   } else {
-    // 累计预扣法：本月应缴 = 累计(1..本月)应纳税额 − 累计(1..上月)应纳税额
-    // 原实现用「累计应纳税额 ÷ 月数」均摊，且税后用累计税前减单月税，口径不一致、数值不可用。
-    const y = currentDate.getFullYear(), m = currentDate.getMonth() + 1;
-    const engine = createIncomeEngine(Store.state.settings);
-    const fixedMonthly = Store.state.settings.mode === 'salary' && Store.state.settings.salaryFixedMode === 'monthly';
-    const baseMonthly = fixedMonthly ? num(Store.state.settings.baseSalary) + num(Store.state.settings.performance) : 0;
-
-    const incomeOfMonth = (monthIdx) => {
-      let sum = 0;
-      for (const k in Store.state.records) {
-        const d = parseDateKey(k);
-        if (!d || d.getFullYear() !== y || d.getMonth() !== monthIdx) continue;
-        sum += engine.of(Store.state.records[k], d);
-      }
-      return sum;
-    };
-    // 1..uptoMonth 的历史月份收入（不含本月）：历史月份只能靠记录推算
-    const historyIncome = (uptoMonth) => {
-      let sum = 0;
-      for (let i = 1; i <= uptoMonth; i++) sum += incomeOfMonth(i - 1) + baseMonthly;
-      return sum;
-    };
+    const month=currentDate.getMonth()+1;
+    const entry=Store.state.settings.taxHistory?.[taxMonthKey()] || {};
+    const months=entry.months ?? month;
+    const priorBase=entry.priorBase ?? (months===1 ? 0 : undefined);
+    const paid=entry.priorPaid ?? (months===1 ? 0 : undefined);
+    if (priorBase===undefined || paid===undefined) {
+      byId('dtGross').textContent='¥'+gross.toFixed(2);byId('dtInsurance').textContent='¥'+insTotal.toFixed(2);
+      for (const id of ['dtTax','dtNet','dtRate','dtSpecial','dtTaxable']) byId(id).textContent='待补累计数据';
+      return;
+    }
     const bracket = (amount) => {
       let rate = 0.03, quick = 0;
       if (amount > 960000) { rate = 0.45; quick = 181920; }
@@ -2287,36 +2330,16 @@ function calcTax() {
       else if (amount > 36000) { rate = 0.10; quick = 2520; }
       return { rate, quick };
     };
-    const cumTaxAt = (months, cumulativeIncome) => {
-      const inc = cumulativeIncome;
-      const ins = inc * insRate;
-      const taxableAmt = Math.max(0, inc - ins - specialTotal * months - 5000 * months);
-      const { rate, quick } = bracket(taxableAmt);
-      return { inc, ins, taxableAmt, tax: Math.max(0, taxableAmt * rate - quick), rate };
-    };
-
-    // 本月税前 = 输入框（可由用户手工修正），历史月份 = 记录推算
-    const monthGross = gross;
-    const curCum = historyIncome(m - 1) + monthGross;
-    // 上月累计 = 1..(m-1) 月的收入合计，月份数与 historyIncome(m-1) 一致（原来写成 m-2，少算一个月）
-    const prevCum = m > 1 ? historyIncome(m - 1) : 0;
-    const cur = cumTaxAt(m, curCum);
-    const prev = m > 1 ? cumTaxAt(m - 1, prevCum) : { tax: 0 };
-    const monthTax = Math.max(0, cur.tax - prev.tax);
-
-    // 展示口径：税前/五险一金/税后都取「本月」，税率与应纳税所得额取「累计」
-    tax = monthTax;
-    byId('dtRate').textContent = '累计' + (cur.rate * 100).toFixed(0) + '%';
-    gross = monthGross;
-    insTotal = monthGross * insRate;
-    taxable = cur.taxableAmt;
-    cumInfo = { cur, prev, monthTax };
+    taxable=Math.max(0,priorBase+gross-insTotal-specialTotal-5000*months);
+    const {rate,quick}=bracket(taxable);
+    tax=Math.max(0,Math.round((taxable*rate-quick-paid)*100)/100);
+    byId('dtRate').textContent='累计'+Math.round(rate*100)+'%';
+    cumInfo={months};
   }
-  
   byId('dtGross').textContent = '¥' + gross.toFixed(2);
   byId('dtInsurance').textContent = '¥' + insTotal.toFixed(2);
-  byId('dtSpecial').textContent = '¥' + (useCumulative
-    ? 5000 * (currentDate.getMonth() + 1) + specialTotal * (currentDate.getMonth() + 1)
+  byId('dtSpecial').textContent = (useCumulative ? '累计基本＋本月专项 ¥' : '¥') + (useCumulative
+    ? 5000*cumInfo.months+specialTotal
     : 5000 + specialTotal).toFixed(2);
   byId('dtTaxable').textContent = '¥' + taxable.toFixed(2);
   byId('dtTax').textContent = '¥' + tax.toFixed(2);
@@ -2330,14 +2353,29 @@ function calcTax() {
  *  - 每日工时 / 月计薪天数 共用 settings.salaryHours / settings.salaryDays
  */
 /** 个税页的「税前月收入」为空时，用本月预估收入（月薪制含整月底薪）自动填充 */
-function fillTaxIncomeIfEmpty() {
-  const el = byId('taxIncome');
-  if (!el || document.activeElement === el || Number(el.value) !== 0) return;
-  const sum = aggregateMonth(currentDate.getFullYear(), currentDate.getMonth(), Store.state.records, Store.state.settings);
-  if (sum.totalIncome <= 0) return;
-  el.value = Math.round(sum.totalIncome * 100) / 100;
+function taxMonthKey() {return currentDate.getFullYear()+'-'+pad2(currentDate.getMonth()+1);}
+function saveTaxEntry(field,el) {
+  if (!Store.base) return;
+  const rows=Store.state.settings.taxHistory ||= {};
+  const entry=rows[taxMonthKey()] ||= {};
+  if (el.value==='') delete entry[field]; else entry[field]=Number(el.value);
+  Store.state.settings.taxHistory=normalizeTaxHistory(rows);Store.scheduleSave();
 }
-
+for (const [id,field] of [['taxPriorBase','priorBase'],['taxPriorPaid','priorPaid'],['taxMonths','months']]) {
+  byId(id).addEventListener('input',e=>{saveTaxEntry(field,e.target);calcTax();});
+}
+byId('taxPeriod').addEventListener('change',e=>{
+  if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(e.target.value)) return;
+  const [year,month]=e.target.value.split('-').map(Number);
+  currentDate=new Date(year,month-1,1);selectedDate=formatDateKey(currentDate);renderAll();fillTaxIncomeIfEmpty();calcTax();
+});
+function fillTaxIncomeIfEmpty() {
+  const key=taxMonthKey(), month=currentDate.getMonth()+1, entry=Store.state.settings.taxHistory?.[key] || {};
+  const sum=aggregateMonth(currentDate.getFullYear(),month-1,Store.state.records,Store.state.settings);
+  setIfIdle('taxPeriod',key);setIfIdle('taxIncome',entry.gross ?? Math.round(sum.totalIncome*100)/100);
+  setIfIdle('taxPriorBase',entry.priorBase ?? (month===1 ? 0 : ''));
+  setIfIdle('taxPriorPaid',entry.priorPaid ?? (month===1 ? 0 : ''));setIfIdle('taxMonths',entry.months ?? month);
+}
 /** 工资页与设置共用同一批 settings 字段：这里只负责切换显示与回填 */
 function syncCalcSalaryUI() {
   const s = Store.state.settings;
@@ -2451,119 +2489,89 @@ byId('calcKeys').onclick = e => {
 calcTax(); calcSalary();
 
 /* 导入导出 */
-byId('openExportBtn').onclick = () => byId('exportModal').classList.add('show');
-byId('openImportBtn').onclick = () => byId('importModal').classList.add('show');
-
-byId('exportJsonBtn').onclick = () => {
-  // 墓碑必须一起导出，否则在另一台设备导入后，已删除的日期会被云端旧记录复活
-  const data = Object.assign({}, Store.state, {
-    deleted: Object.assign({}, Store.deleted),
-    version: APP_VERSION,
-    exportedAt: new Date().toISOString(),
-  });
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `worktime_backup_${formatDateKey(new Date())}.json`; a.click();
-  toast('JSON 已导出'); byId('exportModal').classList.remove('show');
+function downloadFile(name,content,type) {
+  const url=URL.createObjectURL(new Blob([content],{type}));
+  const a=document.createElement('a');a.href=url;a.download=name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function exportBackup(state,kind) {
+  const data={...state,version:APP_VERSION,exportedAt:new Date().toISOString()};
+  for (const k of ['accountId','epoch','dataRev','legacyCacheEligible']) delete data[k];
+  downloadFile('worktime_'+kind+'_'+formatDateKey(new Date())+'.json',JSON.stringify(data,null,2),'application/json');
+}
+byId('openExportBtn').onclick=()=>{
+  const old=Store.base?.legacyCacheEligible && safeJson(CACHE_PREFIX+Session.username);
+  byId('recoverLegacy').hidden=!old?.state || (old.pending===false && !old.dirty);
+  byId('recoverPending').hidden=!safeGet(Store.cacheKey+'_recovery');
+  byId('exportModal').classList.add('show');
 };
-byId('exportCsvBtn').onclick = () => {
-  const lines = [['日期','班次','正班','加班','调休','备注'].map(c=>`"${c}"`).join(',')];
-  for (const key of Object.keys(Store.state.records).sort()) {
-    const r = Store.state.records[key];
-    lines.push([key, r.shift, r.normal, r.ot, r.compensation==='timeoff'?'是':'否', (r.note||'').replace(/,/g,'，')].map(c=>`"${c}"`).join(','));
+byId('recoverLegacy').onclick=()=>{
+  if (!Store.base?.legacyCacheEligible) return;
+  const old=safeJson(CACHE_PREFIX+Session.username);
+  if (old?.state) exportBackup({...old.state,deleted:old.deleted || old.state.deleted},'legacy');
+};
+byId('recoverPending').onclick=()=>{
+  const old=safeJson(Store.cacheKey+'_recovery');
+  if (old) exportBackup(old,'pending');
+};
+byId('openImportBtn').onclick=()=>byId('importModal').classList.add('show');
+byId('exportJsonBtn').onclick=()=>{exportBackup(Store.state,'backup');byId('exportModal').classList.remove('show');};
+function csvCell(value,protect=false) {
+  let text=String(value??'');
+  if (protect && /^\s*[=+@-]|^[\t\r\n]/.test(text)) text="'"+text;
+  return '"'+text.replace(/"/g,'""')+'"';
+}
+byId('exportCsvBtn').onclick=()=>{
+  const lines=[['日期','班次','正班','加班','调休','备注'].map(v=>csvCell(v)).join(',')];
+  for (const k of Object.keys(Store.state.records).sort()) {
+    const r=Store.state.records[k];
+    lines.push([k,r.shift,r.normal,r.ot,r.compensation==='timeoff'?'是':'否',r.note].map((v,i)=>csvCell(v,i===5)).join(','));
   }
-  const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `worktime_export_${formatDateKey(new Date())}.csv`; a.click();
-  toast('CSV 已导出'); byId('exportModal').classList.remove('show');
+  downloadFile('worktime_'+formatDateKey(new Date())+'.csv','\ufeff'+lines.join('\r\n'),'text/csv;charset=utf-8');
+  byId('exportModal').classList.remove('show');
 };
-
-byId('dropzone').onclick = () => byId('importFile').click();
-byId('importFile').onchange = e => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = ev => {
-    try {
-      const parsed = JSON.parse(ev.target.result);
-      if (!parsed || typeof parsed !== 'object' || !parsed.records) throw new Error('格式错误');
-      // 走与缓存/服务端同一套归一化：拦截 2026-02-31、负数工时、非数字等脏数据
-      const clean = normalizeUserData(parsed);
-      // 跳过"没有工时、没有请假、也没有备注"的空记录（多为脏数据）
-      const keys = Object.keys(clean.records).filter((k) => {
-        const r = clean.records[k];
-        return num(r.normal) > 0 || num(r.ot) > 0 || r.leave !== 'none' || (r.note || '').trim();
-      });
-      if (!keys.length) throw new Error('没有可导入的有效记录');
-      const nowTs = Date.now();
-      // 备份里带的墓碑：先恢复，再按时间戳淘汰更旧的记录
-      const incomingDeleted = (parsed.deleted && typeof parsed.deleted === 'object') ? parsed.deleted : {};
-      for (const k in incomingDeleted) {
-        const at = Number(incomingDeleted[k]);
-        if (!isValidDateKey(k) || !Number.isFinite(at) || at <= 0) continue;
-        if (at > num(Store.deleted[k])) Store.deleted[k] = at;
-      }
-      Store.mutate(s => {
-        for (const k of keys) {
-          // updatedAt 置为当前时间：导入的数据必须能上行到云端（旧时间戳会被增量水位线跳过）
-          s.records[k] = Object.assign({}, clean.records[k], { updatedAt: nowTs });
-          delete Store.deleted[k];
-        }
-        if (parsed.settings) s.settings = Object.assign(defaultSettings(), parsed.settings);
-        if (parsed.goal !== undefined) s.goal = clamp(parsed.goal, 0, 1000, 0);
-        if (parsed.insurance) s.insurance = Object.assign(defaultInsurance(), clean.insurance);
-      });
-      const importedPrefs = !!parsed.settings || parsed.goal !== undefined || !!parsed.insurance;
-      if (importedPrefs) Store.settingsDirty = true;
-      Store.lastSyncedAt = 0; Store._cachePending = true; Store.persist();
-      syncSettingsUI();
-      toast('已导入 ' + keys.length + ' 天记录'); byId('importModal').classList.remove('show');
-    } catch (err) { toast('导入失败：文件格式错误'); }
-  };
-  reader.readAsText(file);
+byId('dropzone').onclick=()=>byId('importFile').click();
+byId('importFile').onchange=async e=>{
+  const file=e.target.files[0], generation=Session.generation;
+  e.target.value='';if (!file || !Store.base) return;
+  try {
+    if (file.size>12*1024*1024) throw new Error('备份超过 12 MiB');
+    const raw=JSON.parse(await file.text());
+    if (generation!==Session.generation || !Store.base) return;
+    if (!isObject(raw) || !isObject(raw.records)) throw new Error('缺少有效记录对象');
+    const clean=normalizeUserData(raw);
+    if (!confirm('合并 '+Object.keys(clean.records).length+' 条记录、'+Object.keys(clean.deleted).length+
+      ' 条删除标记？同日保留较新数据，备份中的设置将替换现有设置。')) return;
+    Store.mutate(s=>{
+      const next=applyChanges(s,{records:clean.records,deleted:clean.deleted});
+      s.records=next.records;s.deleted=next.deleted;
+      if (isObject(raw.settings)) s.settings=clean.settings;
+      if (isObject(raw.insurance)) s.insurance=clean.insurance;
+      if (raw.goal!==undefined) s.goal=clean.goal;
+    });
+    syncSettingsUI();byId('importModal').classList.remove('show');toast('已合并，等待云端确认');
+  } catch(e) {toast('导入失败：'+e.message);}
 };
 
 byId('clearAllBtn').onclick = async () => {
   const count = Object.keys(Store.state.records).length;
-  if (count === 0) { toast('当前没有可清空的记录'); return; }
+
   if (!confirm('清空全部 ' + count + ' 天打卡记录？\n同时会把时薪、底薪、绩效、专项扣除、五险一金重置为 0。\n云端会一并删除，且不可恢复。')) return;
 
-  const btn = byId('clearAllBtn');
-  btn.disabled = true;
+  const generation=Session.generation;
+  Store.paused=true;byId('app').inert=true;
   try {
-    // 必须先删云端：只清本地的话，下次同步会把服务端的记录当"较新"拉回来（表现为"清空后复活"）。
-    // 也不用生成 100+ 个墓碑 —— 那样载荷大、容易超时，还会触发重试。
-    const res = await Api.clearData(Session.username);
-    Store.cancelRetry();
-    Store.mutate(s => {
-      s.records = {};
-      s.deleted = {};
-      // 薪资/税费参数一并归零，否则"清空"后计算页还显示旧的时薪与月薪
-      s.settings.normalRate = 0;
-      s.settings.holidayRate = 0;
-      s.settings.baseSalary = 0;
-      s.settings.performance = 0;
-      s.settings.taxSpecial = {};
-      s.settings.insuranceSalary = { pension: 0, medical: 0, unemployment: 0, fund: 0 };
-      s.insurance = defaultInsurance();
-    });
-    clearTimeout(Store.saveTimer);
-    Store.settingsDirty = false;
-    Store.deleted = {};
-    Store.lastSyncedAt = Date.now(); Store._cachePending = false;
-    Store.syncStatus = 'synced';
-    if (res && res.data) Store.reconcile(res.data, { silent: false });
-    Store.persist();
-    byId('taxIncome').value = 0;
-    syncSettingsUI();
-    updateSyncUI();
-    toast('已清空 ' + count + ' 天记录（含云端）');
-  } catch (e) {
-    toast('清空失败：' + (e && e.message ? e.message : '请稍后重试'));
-  } finally {
-    btn.disabled = false;
-  }
+    if (Store.inflight) await Store.inflight;
+    if (generation!==Session.generation || !Store.base) return;
+    const result=await Api.clearData(Session.username,{epoch:Store.base.epoch,rev:Store.base.dataRev});
+    if (generation!==Session.generation) return;
+    Store.reset();Store.accept(result.data,{});Store.syncStatus='synced';byId('taxIncome').value='';
+    syncSettingsUI();updateSyncUI();toast('云端已清空');
+  } catch(e) {if (generation===Session.generation) toast(e.code==='SYNC_CONFLICT'?'请同步新记录后重新确认清空':e.message);}
+  finally {if (generation===Session.generation) {Store.paused=false;byId('app').inert=false;}}
 };
-
 byId('logoutBtn').onclick = async () => {
+  const generation=Session.generation;
   if (!confirm('退出登录？云端数据不会被删除。未同步的数据会保留在本机，下次登录继续同步。')) return;
   try {
     if (Store.inflight) await Store.inflight;
@@ -2571,12 +2579,15 @@ byId('logoutBtn').onclick = async () => {
       await Store.flush();
     }
   } catch (e) { /* 缓存会保留，退出不应清除未同步数据 */ }
+  if (generation!==Session.generation) return;
+  if (Store._cachePending && !Store.cacheOK) {toast('待传内容未能写入本机，请先导出');return;}
   if (Store._cachePending) toast('部分数据尚未上传，已保存在本机');
   forceLogout();
 };
 byId('deleteAccountBtn').onclick = async () => {
-  if (!confirm('永久注销账号？这将删除云端和本地所有数据！')) return;
-  try { await Api.deleteUser(Session.username); forceLogout({ discardCache: true }); toast('账号已注销'); } catch(e) { toast('注销失败：' + e.message); }
+  if (!confirm('注销将删除在线账号与本机缓存。曾启用 GitHub 旧备份时，历史副本需另行清理。继续注销？')) return;
+  const generation=Session.generation;
+  try { await Api.deleteUser(Session.username); if (generation!==Session.generation) return; forceLogout({ discardCache: true }); toast('账号已注销'); } catch(e) { toast('注销失败：' + e.message); }
 };
 
 /* 修改密码 */
@@ -2614,6 +2625,7 @@ if (closeCalcBtn) {
 }
 
 byId('changePasswordBtn').onclick = async () => {
+  const generation=Session.generation;
   const oldPw = byId('oldPassword').value;
   const newPw = byId('newPassword').value;
   const newPw2 = byId('newPassword2').value;
@@ -2629,6 +2641,7 @@ byId('changePasswordBtn').onclick = async () => {
     const oldHash = await Api.deriveHash(oldPw, saltRes.salt, saltRes.kdf, saltRes.iterations);
     const newSalt = Api.generateSalt();
     const newHash = await Api.deriveHash(newPw, newSalt, 'PBKDF2-SHA256', saltRes.targetIterations || 600000);
+    if (generation!==Session.generation) return;
     await Api.changePassword(Session.username, oldHash, newHash, newSalt, saltRes.targetIterations || 600000);
     byId('passwordModal').classList.remove('show');
     toast('密码已修改，请重新登录');
@@ -2681,7 +2694,7 @@ byId('authForm').onsubmit = async (e) => {
       }
       // withData: 登录响应里直接带回用户数据，省掉紧随其后的一次 getData 往返
       const res = await Api.login(u, hash, upgrade, true);
-      Session.set(u, res.token); enterApp(res && res.data ? res.data : null);
+      Session.set(u,res.token,res.accountId); enterApp(res && res.data ? res.data : null);
     } else {
       // 先向服务端取得当前目标迭代次数，避免 PASSWORD_ITERATIONS 与前端常量不一致。
       const kdfConfig = await Api.getSalt(u);
@@ -2698,59 +2711,28 @@ byId('authForm').onsubmit = async (e) => {
 
 function enterApp(preloaded) {
   byId('authPage').style.display = 'none'; byId('app').style.display = 'flex';
-  Holiday.ensure();
-  Store.state = defaultUserData(); Store.deleted = {}; Store.rev = 0;
-  Store.settingsDirty = false; Store.syncStatus = 'idle'; Store.inflight = null;
-  Store.lastSyncedAt = 0; Store._cachePending = false;
-  const hadLocalCache = Store.load();
-  syncSettingsUI(); renderAll(); updateSyncUI();
-
-  const finishLoginSync = (remote) => {
-    Store.reconcile(remote, { prefsDirty: Store.settingsDirty });
-    if (hadLocalCache && num(remote.dataRev) === 0) Store._cachePending = true;
-    syncSettingsUI(); renderAll();
-    if (Store._cachePending || Store.settingsDirty) {
-      Store.syncStatus = 'pending'; Store.persist(); updateSyncUI();
-      Store.flush();
-    } else {
-      Store.syncStatus = 'synced'; Store.persist(); updateSyncUI();
-    }
-  };
-
-  if (preloaded && typeof preloaded === 'object') {
-    finishLoginSync(preloaded);
-    return;
-  }
-  Api.getData(Session.username).then(finishLoginSync).catch(e => {
-    if (e && e.code === 'USER_NOT_FOUND') {
-      toast('账号不存在或已注销，请重新登录'); forceLogout(); return;
-    }
-    Store.syncStatus = 'error'; Store._cachePending = true; Store.persist(); updateSyncUI();
-    Store.scheduleRetry(e);
-  });
+  Holiday.ensure(); Store.reset(); Store.load(); byId('taxIncome').value='';
+  if (validSnapshot(preloaded) && preloaded.accountId===Session.accountId) {
+    Store.accept(preloaded,Store.base?changesBetween(Store.base,Store.state):{});
+    Store.syncStatus=Store._cachePending?'pending':'synced';
+    if (Store._cachePending) Store.flush();
+  } else Store.flush();
+  syncSettingsUI();renderAll();updateSyncUI();
 }
-
-function forceLogout(options = {}) {
-  const username = Session.username;
-  clearTimeout(Store.saveTimer);
-  Store.cancelRetry();
-  // 仅保留尚未同步的缓存，避免退出时丢数据；已同步缓存退出时清理，降低共用设备的隐私风险。
-  if (username) {
-    if (options.discardCache === true || (!Store._cachePending && !Store.settingsDirty && Store.syncStatus === 'synced')) {
-      safeRemove(CACHE_PREFIX + username);
-    } else {
-      Store.persist();
+function forceLogout(options={}) {
+  if (Store.base) {
+    Store.persist();
+    if (options.discardCache || (!Store._cachePending && Store.cacheOK)) safeRemove(Store.cacheKey);
+    if (options.discardCache) {
+      safeRemove(Store.cacheKey+'_recovery');
+      if (Store.base.legacyCacheEligible) safeRemove(CACHE_PREFIX+Session.username);
     }
   }
-  Session.clear();
-  Store.state = defaultUserData(); Store.deleted = {}; Store.rev = 0;
-  Store.settingsDirty = false; Store.syncStatus = 'idle'; Store.inflight = null;
-  Store.lastSyncedAt = 0; Store._cachePending = false;
-  byId('app').style.display = 'none'; byId('authPage').style.display = 'flex';
-  byId('password').value = ''; byId('confirmPassword').value = '';
-  updateAuthUI('login'); updateSyncUI();
+  Session.clear();Store.reset();draft={};
+  for (const m of document.querySelectorAll('.modal-overlay.show')) m.classList.remove('show');
+  byId('taxIncome').value='';byId('app').inert=false;byId('app').style.display='none';byId('authPage').style.display='flex';
+  byId('password').value='';byId('confirmPassword').value='';isLoginMode=true;updateAuthUI('login');updateSyncUI();
 }
-
 
 byId('syncPill').onclick = () => {
   if (Store.inflight) return;
