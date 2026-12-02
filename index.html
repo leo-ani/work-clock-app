@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F2F2F7">
 <meta name="color-scheme" content="light dark">
-<meta name="app-version" content="V6.4">
+<meta name="app-version" content="V6.4.1">
 <meta name="api-base" content="https://api.leoani.dpdns.org/">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-HgesBqMxcOwA86s4TNKcDdCvLOrVGJwBWnrOzygh770='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-pqgVgkJYTI8/ye85zBz9YhiCFtafq4BN1IyDCEBgfd8='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>工时记录助手</title>
 <style>
 :root{
@@ -83,7 +83,7 @@ button{background:none;border:none;cursor:pointer;}
 
 /* 日历 */
 .weekdays{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:13px;color:var(--sys-text-sec);font-weight:600;margin-bottom:12px;}
-.weekdays span:first-child,.weekdays span:last-child{color:var(--sys-red);}
+.weekdays span:nth-child(6),.weekdays span:last-child{color:var(--sys-red);}
 .days-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:8px 4px;}
 .day{position:relative;aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:50%;transition:background 0.2s;min-height:48px;min-width:0;cursor:pointer;}
 .day:active{background:var(--sys-gray);}
@@ -104,7 +104,7 @@ button{background:none;border:none;cursor:pointer;}
 .badge-star{font-size:12px;color:var(--sys-orange);line-height:1;}
 .badge-dot{width:6px;height:6px;border-radius:50%;background:var(--brand);}
 .day.selected{background:var(--brand)!important;}
-.day.selected .day-num,.day.selected .day-sub,.day.selected .badge-star,.day.selected .badge-dot{color:#fff!important;}
+#calGrid .day.selected .day-num,#calGrid .day.selected .day-sub,.day.selected .badge-star,.day.selected .badge-dot{color:#fff!important;}
 .day.selected .badge-star{background:none;}
 .day.selected .badge-dot{background:#fff;}
 .day.today{background:var(--brand-soft);}
@@ -425,6 +425,14 @@ body{background:var(--sys-bg);}
 .salary-settings-card.hidden{display:none!important;}
 .calc-tabs-compat{display:none!important;}
 
+.tab-item{background:transparent;border:0;font-family:inherit;}
+#calendarCard{touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;}
+.month-center{display:flex;align-items:center;justify-content:center;gap:8px;}
+#goToday{color:var(--brand);background:var(--sys-surface);border-radius:16px;padding:6px 10px;}
+@media (prefers-color-scheme:dark){
+  .header,.tab-bar{background:rgba(28,28,30,.94);}
+  #calGrid .day.selected .day-num,#calGrid .day.selected .day-sub{color:var(--sys-bg)!important;}
+}
 </style>
 </head>
 <body>
@@ -461,10 +469,10 @@ body{background:var(--sys-bg);}
         <svg class="app-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
         <span class="app-name">工时记录</span>
       </div>
-      <div class="sync-pill" id="syncPill">
-        <div class="sync-dot synced" id="syncDot"></div>
-        <span id="syncText">已同步</span>
-      </div>
+      <button type="button" class="sync-pill" id="syncPill" aria-label="同步状态，点击立即同步">
+        <span class="sync-dot synced" id="syncDot"></span>
+        <span id="syncText" aria-live="polite">等待读取</span>
+      </button>
     </div>
     <div class="header-stats" id="headerStats">
       <div class="h-stat"><div class="h-val" id="stDays">0天</div><div class="h-lbl">出勤</div></div>
@@ -477,18 +485,18 @@ body{background:var(--sys-bg);}
     <!-- 记录页 -->
     <div class="page active" id="pageRecord">
       <div class="month-nav">
-        <button class="month-btn" id="prevMonth">◀</button>
-        <div class="month-title" id="headerMonth">10月 2023</div>
-        <button class="month-btn" id="nextMonth">▶</button>
+        <button class="month-btn" aria-label="上个月" id="prevMonth">◀</button>
+        <div class="month-center"><div class="month-title" aria-live="polite" id="headerMonth"></div><button id="goToday" type="button" hidden>回到今天</button></div>
+        <button class="month-btn" aria-label="下个月" id="nextMonth">▶</button>
       </div>
-      <div class="card" style="padding:16px 8px;">
+      <div class="card" id="calendarCard" style="padding:16px 8px;">
         <div class="weekdays"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
         <div class="days-grid" id="calGrid" role="grid"></div>
       </div>
       <div class="action-row">
         <button class="btn-primary" id="quickPunchBtn">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
-          一键打卡
+          <span id="quickPunchLabel">今天打卡</span>
         </button>
         <button class="btn-secondary" id="addRecordBtn">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
@@ -632,7 +640,7 @@ body{background:var(--sys-bg);}
           <div class="salary-result-intro">
             <div class="salary-result-kicker">SALARY ESTIMATE</div>
             <h2>薪资测算结果</h2>
-            <p>根据已保存的薪资模式与参数，自动换算日薪、月薪及折算时薪。</p>
+            <p>按当前薪资参数估算。修改费率后，历史月份的预估收入也会重新计算。</p>
           </div>
           <div class="salary-result-card">
             <div class="salary-result-item"><span class="stat-box-lbl">预计日薪</span><strong id="salaryDaily">¥0</strong></div>
@@ -763,31 +771,31 @@ body{background:var(--sys-bg);}
 
 
   <div class="tab-bar">
-    <div class="tab-item active" data-page="pageRecord">
+    <button type="button" class="tab-item active" data-page="pageRecord">
       <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
       <span class="tab-label">记录</span>
-    </div>
-    <div class="tab-item" data-page="pageStats">
+    </button>
+    <button type="button" class="tab-item" data-page="pageStats">
       <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
       <span class="tab-label">统计</span>
-    </div>
-    <div class="tab-item" data-page="pageCalculator">
+    </button>
+    <button type="button" class="tab-item" data-page="pageCalculator">
       <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect><line x1="8" y1="6" x2="16" y2="6"></line><line x1="16" y1="14" x2="16.01" y2="14"></line><line x1="12" y1="14" x2="12.01" y2="14"></line><line x1="8" y1="14" x2="8.01" y2="14"></line><line x1="16" y1="18" x2="16.01" y2="18"></line><line x1="12" y1="18" x2="12.01" y2="18"></line><line x1="8" y1="18" x2="8.01" y2="18"></line></svg>
       <span class="tab-label">工具</span>
-    </div>
-    <div class="tab-item" data-page="pageSettings">
+    </button>
+    <button type="button" class="tab-item" data-page="pageSettings">
       <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
       <span class="tab-label">我的</span>
-    </div>
+    </button>
   </div>
 </div> <!-- ✅ 这是 #app 的结束标签 -->
 
 <!-- 以下是各种弹窗（必须放在 #app 外面） -->
-<div class="modal-overlay" id="clockModal">
+<div class="modal-overlay" id="clockModal" role="dialog" aria-modal="true" aria-label="工时记录">
   <div class="modal-content">
     <div class="modal-header">
       <div class="modal-title" id="modalDate">打卡</div>
-      <button class="modal-close" data-close="clockModal">✕</button>
+      <button aria-label="关闭" class="modal-close" data-close="clockModal">✕</button>
     </div>
     <div class="segmented-control" id="shiftRow">
       <button data-shift="day" class="active">白班</button>
@@ -864,9 +872,9 @@ body{background:var(--sys-bg);}
   </div>
 </div>
 
-<div class="modal-overlay" id="exportModal">
+<div class="modal-overlay" id="exportModal" role="dialog" aria-modal="true" aria-label="导出数据">
   <div class="modal-content">
-    <div class="modal-header"><div class="modal-title">导出数据</div><button class="modal-close" data-close="exportModal">✕</button></div>
+    <div class="modal-header"><div class="modal-title">导出数据</div><button aria-label="关闭" class="modal-close" data-close="exportModal">✕</button></div>
     <button class="export-option" id="exportJsonBtn">
       <div class="icon-box" style="background:var(--sys-blue);">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
@@ -884,9 +892,10 @@ body{background:var(--sys-bg);}
   </div>
 </div>
 
-<div class="modal-overlay" id="importModal">
+<div class="modal-overlay" id="importModal" role="dialog" aria-modal="true" aria-label="导入数据">
   <div class="modal-content">
-    <div class="modal-header"><div class="modal-title">导入数据</div><button class="modal-close" data-close="importModal">✕</button></div>
+    <div class="modal-header"><div class="modal-title">导入数据</div><button aria-label="关闭" class="modal-close" data-close="importModal">✕</button></div>
+    <label class="settings-row"><span>同时导入薪资设置和目标</span><input type="checkbox" id="importSettings" checked></label>
     <button class="dropzone" id="dropzone">
       <svg class="icon" style="width:40px;height:40px;color:var(--sys-text-sec);margin-bottom:8px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
       <div style="font-size:15px;font-weight:600;color:var(--sys-text)">点击选择 JSON 文件</div>
@@ -899,9 +908,9 @@ body{background:var(--sys-bg);}
   </div>
 </div>
 
-<div class="modal-overlay" id="passwordModal">
+<div class="modal-overlay" id="passwordModal" role="dialog" aria-modal="true" aria-label="修改密码">
   <div class="modal-content">
-    <div class="modal-header"><div class="modal-title">修改密码</div><button class="modal-close" data-close="passwordModal">✕</button></div>
+    <div class="modal-header"><div class="modal-title">修改密码</div><button aria-label="关闭" class="modal-close" data-close="passwordModal">✕</button></div>
     <div class="form-group"><label for="oldPassword">当前密码</label><div class="input-wrap"><input type="password" id="oldPassword" autocomplete="current-password"></div></div>
     <div class="form-group"><label for="newPassword">新密码</label><div class="input-wrap"><input type="password" id="newPassword" autocomplete="new-password" placeholder="至少 6 位"></div></div>
     <div class="form-group"><label for="newPassword2">确认新密码</label><div class="input-wrap"><input type="password" id="newPassword2" autocomplete="new-password"></div></div>
@@ -913,11 +922,11 @@ body{background:var(--sys-bg);}
 </div>
 
 <!-- 把计算器弹窗移到这里，和别的弹窗平级 -->
-<div class="modal-overlay" id="calcSimpleModal">
+<div class="modal-overlay" id="calcSimpleModal" role="dialog" aria-modal="true" aria-label="计算器">
   <div class="modal-content">
     <div class="modal-header">
       <div class="modal-title">计算器</div>
-      <button class="modal-close" id="closeCalcBtn">✕</button>
+      <button aria-label="关闭" class="modal-close" id="closeCalcBtn">✕</button>
     </div>
     <div class="calc-display"><div class="calc-expr" id="calcExpr"></div><div class="calc-result" id="calcResult" aria-live="polite">0</div></div>
     <div class="calc-keys" id="calcKeys">
@@ -949,7 +958,7 @@ body{background:var(--sys-bg);}
 <script>
 (function(){
 "use strict";
-const APP_VERSION = 'V6.4';
+const APP_VERSION = 'V6.4.1';
 // 暴露版本号，便于在控制台确认线上构建（window.__APP_VERSION__）
 try { window.__APP_VERSION__ = APP_VERSION; } catch (e) {}
 const SCHEMA_VERSION = 4;
@@ -1332,7 +1341,7 @@ function applyPrefs(target,patch) {
 function changesBetween(base,current) {
   const records={},deleted={};
   for (const [k,r] of Object.entries(current.records)) {
-    if (JSON.stringify(base.records[k])!==JSON.stringify(r)) records[k]=r;
+    if (base.records[k]!==r && JSON.stringify(base.records[k])!==JSON.stringify(r)) records[k]=r;
   }
   for (const [k,at] of Object.entries(current.deleted)) if (base.deleted[k]!==at) deleted[k]=at;
   return {records,deleted,prefs:diffPrefs(prefsOf(base),prefsOf(current))};
@@ -1341,7 +1350,9 @@ function hasChanges(edits) {
   return !!(edits.prefs || Object.keys(edits.records || {}).length || Object.keys(edits.deleted || {}).length);
 }
 function applyChanges(base,edits) {
-  const s=copy(base);
+  return mergeChanges({...base,...editBaseline(base)}, edits);
+}
+function mergeChanges(s,edits) {
   for (const [k,r] of Object.entries(edits.records || {})) {
     if (!isValidDateKey(k) || !isObject(r) || s.records[k]?.updatedAt>r.updatedAt || s.deleted[k]>=r.updatedAt) continue;
     s.records[k]={...r}; delete s.deleted[k];
@@ -1361,12 +1372,31 @@ function validSnapshot(s) {
 function nextEditTime(key) {
   return Math.max(Date.now(),(Store.state.records[key]?.updatedAt || 0)+1,(Store.deleted[key] || 0)+1);
 }
+// Each user edit gets a unique immutable key. Other tabs can only retire keys
+// included in their confirmed batch; edits made in flight keep their own key.
+const journalWriter = Array.from(crypto.getRandomValues(new Uint8Array(16)), b=>b.toString(16).padStart(2,'0')).join('');
+let journalSequence = 0;
+function editBaseline(state) {
+  // Record edits replace whole records. Preference controls mutate nested values.
+  return {...copy(prefsOf(state)), records:{...state.records}, deleted:{...state.deleted}};
+}
+function journalKeys(prefix) {
+  const keys = [];
+  for (let index = 0; index < localStorage.length; index++) {
+    const key = localStorage.key(index);
+    if (key?.startsWith(prefix)) keys.push(key);
+  }
+  return keys.sort();
+}
 const Store={
   base:null,state:defaultUserData(),syncStatus:'idle',inflight:null,paused:false,cacheOK:true,
+  previous:null, entries:new Map(), volatile:new Map(),
   settingsDirty:false,_cachePending:false,retryAttempt:0,
   get deleted(){return this.state.deleted;},
   get cacheKey(){return 'wc64_cache_'+Session.accountId;},
+  get journalPrefix(){return this.cacheKey+'_op_';},
   reset(){
+    this.previous=null;this.entries.clear();this.volatile.clear();
     clearTimeout(this.saveTimer);this.cancelRetry();
     this.state=defaultUserData();this.base=null;this.inflight=null;this.paused=false;
     this.settingsDirty=false;this._cachePending=false;this.cacheOK=true;this.syncStatus='idle';
@@ -1377,30 +1407,101 @@ const Store={
   },
   persist(){
     if (!this.base || !Session.accountId) return;
-    const edits=changesBetween(this.base,this.state);
-    this._cachePending=hasChanges(edits);this.settingsDirty=!!edits.prefs;
-    const ok=safeSet(this.cacheKey,JSON.stringify({base:this.base,edits}));
-    if (!ok && this.cacheOK) toast('无法写入本机缓存，请先导出待传数据');
-    this.cacheOK=ok;
+    const edits = changesBetween(this.previous || this.base, this.state);
+    if (hasChanges(edits)) {
+      const suffix = Date.now()+'_'+journalWriter+'_'+String(++journalSequence).padStart(10,'0');
+      const key = this.journalPrefix+suffix;
+      const entry = {epoch:this.base.epoch, edits};
+      this.entries.set(key,entry);
+      this.volatile.set(key,entry);
+      this.previous = editBaseline(this.state);
+    }
+    for (const [key,entry] of this.volatile) {
+      if (safeSet(key,JSON.stringify(entry))) this.volatile.delete(key);
+    }
+    const pending = changesBetween(this.base,this.state);
+    this._cachePending = hasChanges(pending);
+    this.settingsDirty = !!pending.prefs;
+    this.cacheOK = this.volatile.size === 0;
+    if (!this.cacheOK) toast('本机未保存，请保留页面并导出数据');
+  },
+  otherPending(){
+    try {return journalKeys(this.journalPrefix).length > 0;} catch {return true;}
+  },
+  collect(){
+    const entries = new Map();
+    try {
+      for (const key of journalKeys(this.journalPrefix)) {
+        const entry = safeJson(key);
+        if (entry?.edits) entries.set(key,entry);
+      }
+    } catch { return; } // Retain in-memory edits when storage is unavailable.
+    for (const [key,entry] of this.volatile) entries.set(key,entry);
+    this.entries = entries;
+  },
+  retire(keys){
+    for (const key of keys) {
+      safeRemove(key);
+      this.entries.delete(key);
+      this.volatile.delete(key);
+    }
+  },
+  replay(base){
+    const state = {...base,...editBaseline(base)};
+    for (const entry of this.entries.values()) {
+      if (entry.epoch === base.epoch) mergeChanges(state,entry.edits);
+    }
+    return state;
   },
   load(){
-    const cached=safeJson(this.cacheKey);
+    const cached = safeJson(this.cacheKey);
+    this.collect();
     if (!validSnapshot(cached?.base) || cached.base.accountId!==Session.accountId) return false;
-    this.base=normalizeUserData(cached.base);
-    this.state=normalizeUserData(applyChanges(this.base,cached.edits || {}));
-    this._cachePending=hasChanges(changesBetween(this.base,this.state));
+    this.base = normalizeUserData(cached.base);
+    if (cached.edits && hasChanges(cached.edits)) {
+      const key = this.journalPrefix+'0_legacy';
+      const entry = {epoch:this.base.epoch, edits:cached.edits};
+      this.entries.set(key,entry);
+      if (!safeSet(key,JSON.stringify(entry))) this.volatile.set(key,entry);
+      else safeSet(this.cacheKey,JSON.stringify({base:this.base}));
+    }
+    this.state = this.replay(this.base);
+    this.previous = editBaseline(this.state);
+    this.persist();
     return true;
+  },
+  archiveOlderEntries(){
+    const old = [...this.entries].filter(([,entry])=>entry.epoch < this.base.epoch);
+    if (!old.length) return;
+    const key = this.cacheKey+'_recovery';
+    const archived = safeJson(key) || defaultUserData();
+    for (const [,entry] of old) mergeChanges(archived,entry.edits);
+    if (safeSet(key,JSON.stringify(archived))) this.retire(old.map(([id])=>id));
+  },
+  checkpoint(){
+    const cached = safeJson(this.cacheKey)?.base;
+    if (cached && (cached.epoch>this.base.epoch ||
+        (cached.epoch===this.base.epoch && cached.dataRev>=this.base.dataRev))) return;
+    safeSet(this.cacheKey,JSON.stringify({base:this.base}));
   },
   accept(raw,edits){
     if (!validSnapshot(raw) || raw.accountId!==Session.accountId) throw ApiError('服务器快照无效','BAD_RESPONSE',502);
     if (this.base && this.base.epoch!==raw.epoch) {
       if (hasChanges(edits)) {
-        if (!safeSet(this.cacheKey+'_recovery',JSON.stringify(this.state))) throw ApiError('请先导出本机数据，再同步','LOCAL_STORAGE',0);
+        const archived=safeJson(this.cacheKey+'_recovery');
+        const recovery=archived ? applyChanges(archived,edits) : this.state;
+        if (!safeSet(this.cacheKey+'_recovery',JSON.stringify(recovery))) throw ApiError('请先导出本机数据，再同步','LOCAL_STORAGE',0);
         toast('云端已清空，可在导出菜单找回清空前的本机待传记录');
       }
+      this.retire([...this.entries].filter(([,entry])=>entry.epoch===this.base.epoch).map(([key])=>key));
       edits={};
     }
-    this.base=normalizeUserData(raw);this.state=applyChanges(this.base,edits);
+    const cold = !this.base || this.base.epoch!==raw.epoch;
+    this.base = normalizeUserData(raw);
+    this.state = applyChanges(cold ? this.replay(this.base) : this.base,edits);
+    this.previous = editBaseline(this.state);
+    this.checkpoint();
+    this.archiveOlderEntries();
     this.persist();renderAll();syncSettingsUI();
   },
   scheduleSave(){
@@ -1419,7 +1520,10 @@ const Store={
     if (this.inflight) return this.inflight;
     clearTimeout(this.saveTimer);
     const generation=Session.generation;
-    const task=this.sync(generation);this.inflight=task;
+    const run = () => Session.generation===generation && !this.paused ? this.sync(generation) : false;
+    const locks = globalThis.navigator?.locks;
+    const task = locks ? locks.request(this.journalPrefix,run) : run();
+    this.inflight=task;
     try {return await task;} finally {
       if (this.inflight===task) this.inflight=null;
       if (Session.generation===generation) updateSyncUI();
@@ -1429,6 +1533,18 @@ const Store={
     const current=()=>Session.generation===generation && !this.paused;
     this.syncStatus='saving';updateSyncUI();
     try {
+      // Reconcile shared work once we hold the account's sync lock.
+      if (this.base) {
+        this.persist();
+        this.collect();
+        const cached=safeJson(this.cacheKey)?.base;
+        this.state=this.replay(this.base);
+        this.previous=editBaseline(this.state);
+        if (validSnapshot(cached) && cached.accountId===Session.accountId &&
+            (cached.epoch>this.base.epoch || (cached.epoch===this.base.epoch && cached.dataRev>this.base.dataRev))) {
+          this.accept(cached,changesBetween(this.base,this.state));
+        }
+      }
       let read=!this.base || !hasChanges(changesBetween(this.base,this.state));
       for (let pass=0;pass<8 && current();pass++) {
         if (read) {
@@ -1438,16 +1554,22 @@ const Store={
           read=false;
         }
         const edits=changesBetween(this.base,this.state);
-        if (!hasChanges(edits)) {this.cancelRetry();this.syncStatus='synced';this.persist();return true;}
+        if (!hasChanges(edits)) {this.retire([...this.entries].filter(([,entry])=>entry.epoch===this.base.epoch).map(([key])=>key));this.cancelRetry();this.syncStatus='synced';this.persist();return true;}
         const part={records:Object.fromEntries(Object.entries(edits.records).slice(0,64)),
           deleted:Object.fromEntries(Object.entries(edits.deleted).slice(0,128)),prefs:edits.prefs};
         const sent=applyChanges(this.base,part);
         const payload={records:part.records,deleted:part.deleted};
         if (part.prefs) Object.assign(payload,prefsOf(sent));
+        const covered = [...this.entries].filter(([,entry])=>entry.epoch===this.base.epoch &&
+          Object.keys(entry.edits.records || {}).every(k=>k in part.records || k in part.deleted) &&
+          Object.keys(entry.edits.deleted || {}).every(k=>k in part.deleted || k in part.records) &&
+          (!entry.edits.prefs || !!part.prefs)).map(([key])=>key);
         try {
           const result=await Api.setData(Session.username,payload,!!part.prefs,{epoch:this.base.epoch,rev:this.base.dataRev});
           if (!current()) return false;
+          this.persist();
           this.accept(result.data,changesBetween(sent,this.state));
+          this.retire(covered);
         } catch(e) {
           if (e.code!=='SYNC_CONFLICT') throw e;
           read=true;
@@ -1482,13 +1604,19 @@ const Session={
   }
 };
 
+function showSaveResult() {
+  if (!Store.base || Store.paused) { toast('正在读取，请稍后重试'); return; }
+  if (Store.cacheOK) toast(Store._cachePending ? '已存本机，待同步' : '数据无变化');
+  // 缓存写入失败时，persist 已给出保留页面或导出的提示。
+}
 function updateSyncUI() {
   for (const id of ['pageRecord','pageStats','pageCalculator']) byId(id).inert=!Store.base;
   for (const id of ['openImportBtn','openExportBtn','clearAllBtn']) byId(id).disabled=!Store.base;
   const dot = byId('syncDot'), txt = byId('syncText'), pill = byId('syncPill');
-  const label = { idle: '等待读取', synced: '已同步', saving: '同步中', pending: '待上传', error: '失败' }[Store.syncStatus] || '已连接';
+  const notStored = Store._cachePending && !Store.cacheOK;
+  const label = notStored ? '本机未保存' : { idle: '等待读取', synced: '已同步', saving: '同步中', pending: '待上传', error: Store._cachePending ? '待传·同步失败' : '同步失败' }[Store.syncStatus] || '已连接';
   // 把内部状态映射成 CSS 类名：idle 等同于 synced，saving 对应 .saving
-  const uiState = Store.syncStatus === 'idle' ? 'synced' : Store.syncStatus;
+  const uiState = notStored ? 'error' : Store.syncStatus === 'idle' ? 'synced' : Store.syncStatus;
   if (dot && txt) {
     dot.className = 'sync-dot ' + uiState;
     txt.textContent = label;
@@ -1518,26 +1646,27 @@ function aggregateMonth(year, month, records, settings) {
   const cat = { normal: 0, ot: 0 };
   const engine = createIncomeEngine(settings);
 
-  for (const k in records) {
-    const r = records[k];
-    if (r.compensation==='timeoff' && r.leave==='none') {
-      const kind=workKind(r,k);
-      if (kind!=='holiday') timeoffEarned+=num(r.ot)+(kind==='weekend'?num(r.normal):0);
-    }
-    if (r.leave === 'timeoff') timeoffUsed += num(r.deductHours ?? 8);
-  }
-
+  const prefix = year+'-'+pad2(month+1)+'-';
+  let maxDailyIncome = 0;
   for (const key in records) {
     const rec = records[key];
+    if (rec.compensation==='timeoff' && rec.leave==='none') {
+      const kind=workKind(rec,key);
+      if (kind!=='holiday') timeoffEarned+=num(rec.ot)+(kind==='weekend'?num(rec.normal):0);
+    }
+    if (rec.leave === 'timeoff') timeoffUsed += num(rec.deductHours ?? 8);
+    if (!key.startsWith(prefix)) continue;
     const d = parseDateKey(key);
-    if (!d || d.getFullYear() !== year || d.getMonth() !== month) continue;
+    if (!d) continue;
     if (rec.leave !== 'none') continue;
     if (num(rec.normal) === 0 && num(rec.ot) === 0 && !rec.note) continue;
 
     const dayHours = num(rec.normal) + num(rec.ot);
     if (dayHours > 0) totalDays += 1;   // 只有备注、没有工时的记录不计入出勤天数
     totalHours += dayHours;
-    totalIncome += engine.of(rec, d);
+    const income = engine.of(rec,d);
+    totalIncome += income;
+    if (dayHours > 0) maxDailyIncome = Math.max(maxDailyIncome,income);
 
     if (workKind(rec,key)!=='normal') {
       cat.ot += num(rec.normal) + num(rec.ot);
@@ -1547,26 +1676,11 @@ function aggregateMonth(year, month, records, settings) {
     }
   }
   if (settings.mode === 'salary' && settings.salaryFixedMode === 'monthly') {
-    totalIncome += num(settings.baseSalary) + num(settings.performance);
+    const fixedPay = num(settings.baseSalary) + num(settings.performance);
+    totalIncome += fixedPay;
+    if (totalDays > 0) maxDailyIncome += fixedPay / totalDays;
   }
-  // 最高日收入：原来页面上这个值恒为 ¥0（从未被计算/写入）
-  let maxDailyIncome = 0;
-  // 月薪制「固定整月发放」下，正班工时不产生单独收入（由整月底薪覆盖），
-  // 若直接取 engine.of 会得到 0。这里把整月底薪按出勤天数摊到每天，才和「月薪」口径一致。
-  const fixedMonthly = settings.mode === 'salary' && settings.salaryFixedMode === 'monthly';
-  const fixedShare = fixedMonthly && totalDays > 0
-    ? (num(settings.baseSalary) + num(settings.performance)) / totalDays
-    : 0;
-  for (const key in records) {
-    const rec = records[key];
-    const d = parseDateKey(key);
-    if (!d || d.getFullYear() !== year || d.getMonth() !== month) continue;
-    if (rec.leave !== 'none') continue;
-    const dayHours = num(rec.normal) + num(rec.ot);
-    if (dayHours <= 0) continue;
-    maxDailyIncome = Math.max(maxDailyIncome, engine.of(rec, d) + fixedShare);
-  }
-  return { totalDays, totalHours, totalIncome, cat, maxDailyIncome, timeoffBalance: timeoffEarned - timeoffUsed };
+  return { totalDays, totalHours, totalIncome, cat, maxDailyIncome, hasTimeoff:timeoffEarned > 0 || timeoffUsed > 0, timeoffBalance: timeoffEarned - timeoffUsed };
 }
 
 
@@ -1712,7 +1826,10 @@ function renderAll() {
   byId('stMoney').textContent = fmt.compact(sum.totalIncome);
   byId('headerMonth').textContent = `${currentDate.getFullYear()}年 ${currentDate.getMonth()+1}月`;
   
-  renderCalendar(s, formatDateKey(new Date()));
+  const today = formatDateKey(new Date());
+  byId('goToday').hidden = selectedDate === today;
+  byId('quickPunchLabel').textContent = selectedDate === today ? '今天打卡' : selectedDate.slice(5) + ' 打卡';
+  renderCalendar(s, today);
   
   const detail = byId('detailArea');
   const rawSelectedRec = s.records[selectedDate];
@@ -1763,7 +1880,7 @@ function renderAll() {
     byId('boxOt').textContent = round1(sum.cat.ot);
     
     const isSalaryMode = s.settings.mode === 'salary';
-    byId('timeoffBox').style.display = isSalaryMode ? 'block' : 'none';
+    byId('timeoffBox').style.display = (isSalaryMode || sum.hasTimeoff) ? 'block' : 'none';
     byId('boxTimeoff').textContent = round1(sum.timeoffBalance);
     
     const totH = sum.cat.normal + sum.cat.ot;
@@ -1789,6 +1906,7 @@ function renderAll() {
         </div>`;
     } else byId('hoursPie').innerHTML = `<div style="text-align:center;padding:40px;color:var(--sys-text-sec)">暂无工时</div>`;
   }
+  return sum;
 }
 
 /* 页面导航：记录 / 统计 / 工具 / 我的 */
@@ -1838,17 +1956,103 @@ if (salarySettingsToggle) {
 // 月末切换必须先把日期归到 1 号，否则 3/31 setMonth(-1) 会变成 2/31 -> 3/3，月份原地不动。
 function shiftMonth(delta) {
   const y = currentDate.getFullYear(), m = currentDate.getMonth();
-  currentDate = new Date(y, m + delta, 1);
+  const next = new Date(y, m + delta, 1);
+  if (next.getFullYear() < 1970 || next.getFullYear() > 2100) return;
+  currentDate = next;
   // 选中日期若已移出当前月视图，落到本月 1 号，避免「详情显示的是看不见的日期」
   const sd = parseDateKey(selectedDate);
   if (!sd || sd.getFullYear() !== currentDate.getFullYear() || sd.getMonth() !== currentDate.getMonth()) {
     selectedDate = formatDateKey(currentDate);
   }
-  renderAll();
-  fillTaxIncomeIfEmpty(); calcTax();
+  fillTaxIncomeIfEmpty(renderAll()); calcTax();
 }
 byId('prevMonth').onclick = () => shiftMonth(-1);
 byId('nextMonth').onclick = () => shiftMonth(1);
+byId('goToday').onclick = () => {
+  currentDate = new Date();
+  selectedDate = formatDateKey(currentDate);
+  fillTaxIncomeIfEmpty(renderAll());
+  calcTax();
+};
+
+function enableCalendarSwipe(card) {
+  let start = null;
+  let suppressClick = false;
+  card.addEventListener('touchstart', event => {
+    suppressClick = false;
+    if (event.touches.length !== 1) { start = null; return; }
+    const touch = event.touches[0];
+    start = { id:touch.identifier, x:touch.clientX, y:touch.clientY, horizontal:false };
+  }, {passive:true});
+  card.addEventListener('touchmove', event => {
+    if (!start || event.touches.length !== 1) { start = null; return; }
+    const touch = event.touches[0];
+    const dx = Math.abs(touch.clientX - start.x), dy = Math.abs(touch.clientY - start.y);
+    if (!start.horizontal && dy > 12 && dy >= dx) { start = null; return; }
+    if (dx > 12 && dx > dy * 1.4) start.horizontal = true;
+  }, {passive:true});
+  card.addEventListener('touchcancel', () => { start = null; }, {passive:true});
+  card.addEventListener('touchend', event => {
+    const origin = start;
+    start = null;
+    if (!origin || event.touches.length) return;
+    const touch = event.changedTouches[0];
+    if (!touch || origin.id !== touch.identifier) return;
+    const dx = touch.clientX - origin.x, dy = touch.clientY - origin.y;
+    if (finishDrag(dx,dy) && event.cancelable) event.preventDefault();
+  }, {passive:false});
+  card.addEventListener('click', event => {
+    if (!suppressClick || event.detail === 0) return;
+    suppressClick = false;
+    event.preventDefault(); event.stopPropagation();
+  }, true);
+  function finishDrag(dx,dy) {
+    if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.4) return false;
+    suppressClick = true;
+    shiftMonth(dx < 0 ? 1 : -1);
+    return true;
+  }
+  let mouse = null;
+  card.addEventListener('pointerdown', event => {
+    suppressClick = false;
+    if (event.pointerType==='mouse' && event.button===0) mouse={id:event.pointerId,x:event.clientX,y:event.clientY};
+  });
+  card.addEventListener('pointermove', event => {
+    if (!mouse || event.pointerId!==mouse.id) return;
+    if (!(event.buttons & 1)) {mouse=null; return;}
+    if (Math.abs(event.clientX-mouse.x)>12 && !card.hasPointerCapture(event.pointerId)) card.setPointerCapture(event.pointerId);
+  });
+  card.addEventListener('pointerup', event => {
+    if (!mouse || event.pointerId!==mouse.id) return;
+    finishDrag(event.clientX-mouse.x,event.clientY-mouse.y);
+    mouse=null;
+  });
+  card.addEventListener('pointercancel', () => { mouse=null; });
+}
+enableCalendarSwipe(byId('calendarCard'));
+
+const modalOrigins = new WeakMap();
+function openModal(modal){
+  modalOrigins.set(modal,document.activeElement);
+  modal.classList.add('show');
+  byId('app').inert=true;
+  modal.querySelector?.('button')?.focus();
+}
+function closeModal(modal){
+  modal.classList.remove('show');
+  byId('app').inert=false;
+  modalOrigins.get(modal)?.focus();
+}
+document.addEventListener('keydown', event=>{
+  if (event.key!=='Escape' && event.key!=='Tab') return;
+  const modal=document.querySelector('.modal-overlay.show');
+  if (!modal) return;
+  if (event.key==='Escape'){event.preventDefault();closeModal(modal);return;}
+  const controls=[...modal.querySelectorAll('button:not([disabled]), input:not([disabled]), textarea, select, [tabindex="0"]')].filter(el=>el.getClientRects().length);
+  const first=controls[0],last=controls[controls.length-1];
+  if (event.shiftKey && document.activeElement===first){event.preventDefault();last?.focus();}
+  if (!event.shiftKey && document.activeElement===last){event.preventDefault();first?.focus();}
+});
 
 /* 打卡弹窗 */
 byId('addRecordBtn').onclick = () => {
@@ -1869,7 +2073,7 @@ byId('addRecordBtn').onclick = () => {
   draft = baseDraft;
   byId('modalDate').textContent = selectedDate;
   syncClockUI();
-  byId('clockModal').classList.add('show');
+  openModal(byId('clockModal'));
 };
 
 byId('quickPunchBtn').onclick = () => {
@@ -1886,12 +2090,12 @@ byId('quickPunchBtn').onclick = () => {
   Store.mutate(s => {const stamp=nextEditTime(selectedDate); delete s.deleted[selectedDate]; s.records[selectedDate]={
     shift: 'day', type: autoType, normal: isRest ? 0 : 8, ot: isRest ? 8 : 0, leave: 'none', compensation: 'pay', note: '', deductHours: 8, updatedAt:stamp
   };});
-  toast('打卡成功');
+  showSaveResult();
 };
 
 document.querySelectorAll('.modal-close, .btn-cancel').forEach(b => b.onclick = () => {
   const m = b.closest('.modal-overlay');
-  if(m) m.classList.remove('show');
+  if(m) closeModal(m);
 });
 
 byId('quickClearBtn').onclick = () => {
@@ -1934,8 +2138,8 @@ byId('clockSaveBtn').onclick = () => {
       s.records[selectedDate]=normalizeRecord({...draft,updatedAt:stamp});
     });
   }
-  byId('clockModal').classList.remove('show');
-  toast('已保存');
+  closeModal(byId('clockModal'));
+  showSaveResult();
 };
 
 byId('noteInput').addEventListener('input',e=>{draft.note=e.target.value;});
@@ -2367,11 +2571,11 @@ for (const [id,field] of [['taxPriorBase','priorBase'],['taxPriorPaid','priorPai
 byId('taxPeriod').addEventListener('change',e=>{
   if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(e.target.value)) return;
   const [year,month]=e.target.value.split('-').map(Number);
-  currentDate=new Date(year,month-1,1);selectedDate=formatDateKey(currentDate);renderAll();fillTaxIncomeIfEmpty();calcTax();
+  currentDate=new Date(year,month-1,1);selectedDate=formatDateKey(currentDate);fillTaxIncomeIfEmpty(renderAll());calcTax();
 });
-function fillTaxIncomeIfEmpty() {
+function fillTaxIncomeIfEmpty(summary) {
   const key=taxMonthKey(), month=currentDate.getMonth()+1, entry=Store.state.settings.taxHistory?.[key] || {};
-  const sum=aggregateMonth(currentDate.getFullYear(),month-1,Store.state.records,Store.state.settings);
+  const sum=summary || aggregateMonth(currentDate.getFullYear(),month-1,Store.state.records,Store.state.settings);
   setIfIdle('taxPeriod',key);setIfIdle('taxIncome',entry.gross ?? Math.round(sum.totalIncome*100)/100);
   setIfIdle('taxPriorBase',entry.priorBase ?? (month===1 ? 0 : ''));
   setIfIdle('taxPriorPaid',entry.priorPaid ?? (month===1 ? 0 : ''));setIfIdle('taxMonths',entry.months ?? month);
@@ -2503,7 +2707,7 @@ byId('openExportBtn').onclick=()=>{
   const old=Store.base?.legacyCacheEligible && safeJson(CACHE_PREFIX+Session.username);
   byId('recoverLegacy').hidden=!old?.state || (old.pending===false && !old.dirty);
   byId('recoverPending').hidden=!safeGet(Store.cacheKey+'_recovery');
-  byId('exportModal').classList.add('show');
+  openModal(byId('exportModal'));
 };
 byId('recoverLegacy').onclick=()=>{
   if (!Store.base?.legacyCacheEligible) return;
@@ -2514,21 +2718,21 @@ byId('recoverPending').onclick=()=>{
   const old=safeJson(Store.cacheKey+'_recovery');
   if (old) exportBackup(old,'pending');
 };
-byId('openImportBtn').onclick=()=>byId('importModal').classList.add('show');
-byId('exportJsonBtn').onclick=()=>{exportBackup(Store.state,'backup');byId('exportModal').classList.remove('show');};
+byId('openImportBtn').onclick=()=>openModal(byId('importModal'));
+byId('exportJsonBtn').onclick=()=>{exportBackup(Store.state,'backup');closeModal(byId('exportModal'));};
 function csvCell(value,protect=false) {
   let text=String(value??'');
   if (protect && /^\s*[=+@-]|^[\t\r\n]/.test(text)) text="'"+text;
   return '"'+text.replace(/"/g,'""')+'"';
 }
 byId('exportCsvBtn').onclick=()=>{
-  const lines=[['日期','班次','正班','加班','调休','备注'].map(v=>csvCell(v)).join(',')];
+  const lines=[['日期','班次','正班','加班','调休补偿','休假类型','调休扣除小时','备注'].map(v=>csvCell(v)).join(',')];
   for (const k of Object.keys(Store.state.records).sort()) {
     const r=Store.state.records[k];
-    lines.push([k,r.shift,r.normal,r.ot,r.compensation==='timeoff'?'是':'否',r.note].map((v,i)=>csvCell(v,i===5)).join(','));
+    lines.push([k,r.shift,r.normal,r.ot,r.compensation==='timeoff'?'是':'否',LEAVE_NAMES[r.leave] || '无',r.leave==='timeoff'?r.deductHours:0,r.note].map((v,i)=>csvCell(v,i===7)).join(','));
   }
   downloadFile('worktime_'+formatDateKey(new Date())+'.csv','\ufeff'+lines.join('\r\n'),'text/csv;charset=utf-8');
-  byId('exportModal').classList.remove('show');
+  closeModal(byId('exportModal'));
 };
 byId('dropzone').onclick=()=>byId('importFile').click();
 byId('importFile').onchange=async e=>{
@@ -2540,16 +2744,22 @@ byId('importFile').onchange=async e=>{
     if (generation!==Session.generation || !Store.base) return;
     if (!isObject(raw) || !isObject(raw.records)) throw new Error('缺少有效记录对象');
     const clean=normalizeUserData(raw);
-    if (!confirm('合并 '+Object.keys(clean.records).length+' 条记录、'+Object.keys(clean.deleted).length+
-      ' 条删除标记？同日保留较新数据，备份中的设置将替换现有设置。')) return;
+    const withSettings=byId('importSettings').checked;
+    const preview=applyChanges(Store.state,{records:clean.records,deleted:clean.deleted});
+    const changes=changesBetween(Store.state,preview);
+    const dates=Object.keys(changes.records);
+    const added=dates.filter(key=>!Store.state.records[key]).length;
+    const removed=Object.keys(changes.deleted).filter(key=>Store.state.records[key] && !preview.records[key]).length;
+    const prefsPresent=isObject(raw.settings) || isObject(raw.insurance) || raw.goal!==undefined;
+    const summary='新增 '+added+' 天，更新 '+(dates.length-added)+' 天，删除 '+removed+' 天。';
+    if (!confirm(summary+'\n'+(withSettings && prefsPresent ? '同时应用备份中的设置。' : '保留当前设置。')+'继续导入？')) return;
     Store.mutate(s=>{
-      const next=applyChanges(s,{records:clean.records,deleted:clean.deleted});
-      s.records=next.records;s.deleted=next.deleted;
-      if (isObject(raw.settings)) s.settings=clean.settings;
-      if (isObject(raw.insurance)) s.insurance=clean.insurance;
-      if (raw.goal!==undefined) s.goal=clean.goal;
+      s.records=preview.records;s.deleted=preview.deleted;
+      if (withSettings && isObject(raw.settings)) s.settings=clean.settings;
+      if (withSettings && isObject(raw.insurance)) s.insurance=clean.insurance;
+      if (withSettings && raw.goal!==undefined) s.goal=clean.goal;
     });
-    syncSettingsUI();byId('importModal').classList.remove('show');toast('已合并，等待云端确认');
+    syncSettingsUI();closeModal(byId('importModal'));showSaveResult();
   } catch(e) {toast('导入失败：'+e.message);}
 };
 
@@ -2565,7 +2775,7 @@ byId('clearAllBtn').onclick = async () => {
     if (generation!==Session.generation || !Store.base) return;
     const result=await Api.clearData(Session.username,{epoch:Store.base.epoch,rev:Store.base.dataRev});
     if (generation!==Session.generation) return;
-    Store.reset();Store.accept(result.data,{});Store.syncStatus='synced';byId('taxIncome').value='';
+    Store.retire([...Store.entries.keys()]);Store.reset();Store.accept(result.data,{});Store.syncStatus='synced';byId('taxIncome').value='';
     syncSettingsUI();updateSyncUI();toast('云端已清空');
   } catch(e) {if (generation===Session.generation) toast(e.code==='SYNC_CONFLICT'?'请同步新记录后重新确认清空':e.message);}
   finally {if (generation===Session.generation) {Store.paused=false;byId('app').inert=false;}}
@@ -2595,7 +2805,7 @@ byId('openPasswordBtn').onclick = () => {
   byId('oldPassword').value = '';
   byId('newPassword').value = '';
   byId('newPassword2').value = '';
-  byId('passwordModal').classList.add('show');
+  openModal(byId('passwordModal'));
 };
 
 // 1. 五险一金折叠面板逻辑
@@ -2612,7 +2822,7 @@ if (insuranceToggle) {
 const fabCalc = byId('fabCalc');
 if (fabCalc) {
     fabCalc.onclick = () => {
-        byId('calcSimpleModal').classList.add('show');
+        openModal(byId('calcSimpleModal'));
     };
 }
 
@@ -2620,7 +2830,7 @@ if (fabCalc) {
 const closeCalcBtn = byId('closeCalcBtn');
 if (closeCalcBtn) {
     closeCalcBtn.onclick = () => {
-        byId('calcSimpleModal').classList.remove('show');
+        closeModal(byId('calcSimpleModal'));
     };
 }
 
@@ -2643,7 +2853,7 @@ byId('changePasswordBtn').onclick = async () => {
     const newHash = await Api.deriveHash(newPw, newSalt, 'PBKDF2-SHA256', saltRes.targetIterations || 600000);
     if (generation!==Session.generation) return;
     await Api.changePassword(Session.username, oldHash, newHash, newSalt, saltRes.targetIterations || 600000);
-    byId('passwordModal').classList.remove('show');
+    closeModal(byId('passwordModal'));
     toast('密码已修改，请重新登录');
     forceLogout();
   } catch (e) {
@@ -2722,8 +2932,9 @@ function enterApp(preloaded) {
 function forceLogout(options={}) {
   if (Store.base) {
     Store.persist();
-    if (options.discardCache || (!Store._cachePending && Store.cacheOK)) safeRemove(Store.cacheKey);
+    if (options.discardCache || (!Store._cachePending && Store.cacheOK && !Store.otherPending())) safeRemove(Store.cacheKey);
     if (options.discardCache) {
+      Store.collect();Store.retire([...Store.entries.keys()]);
       safeRemove(Store.cacheKey+'_recovery');
       if (Store.base.legacyCacheEligible) safeRemove(CACHE_PREFIX+Session.username);
     }
