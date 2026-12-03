@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F2F2F7">
 <meta name="color-scheme" content="light dark">
-<meta name="app-version" content="V6.4.2">
+<meta name="app-version" content="V6.4.3">
 <meta name="api-base" content="https://api.leoani.dpdns.org/">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-HfaL2LobQEimxt/MorAMwqXFG7LJYDaAoioKLQL7bZw='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-yHU5+96sGKVx8Pa5FrppSfLgygYL/w05IVa5JKaw/Mg='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>工时记录助手</title>
 <style>
 :root{
@@ -965,7 +965,7 @@ body{background:var(--sys-bg);}
 <script>
 (function(){
 "use strict";
-const APP_VERSION = 'V6.4.2';
+const APP_VERSION = 'V6.4.3';
 // 暴露版本号，便于在控制台确认线上构建（window.__APP_VERSION__）
 try { window.__APP_VERSION__ = APP_VERSION; } catch (e) {}
 const SCHEMA_VERSION = 4;
@@ -1270,7 +1270,9 @@ const Api = {
       if (action==='setData') valid=valid && validSnapshot(data.delta) && data.delta.accountId===Session.accountId &&
         data.delta.dataRev===payload.expected.rev+1 && data.delta.dataRev===data.dataRev && data.delta.epoch===payload.expected.epoch;
       if (action==='login') valid=valid && typeof data.token==='string' && /^[0-9a-f]{32}$/.test(data.accountId);
-      if (action==='getSalt') valid=valid && typeof data.salt==='string' && typeof data.kdf==='string';
+      if (action==='getSalt' && payload.purpose==='register') {
+        valid=valid && Number.isInteger(data.targetIterations) && data.targetIterations>=100000 && data.targetIterations<=2000000;
+      } else if (action==='getSalt') valid=valid && typeof data.salt==='string' && typeof data.kdf==='string';
       if (!valid) throw ApiError('未收到有效回执，待传内容已保留','BAD_RESPONSE',502);
       const refreshed=res.headers.get('X-Refresh-Token');
       if (refreshed && Session.token) Session.refresh(refreshed);
@@ -1309,6 +1311,7 @@ const Api = {
   },
   generateSalt() { const bytes = new Uint8Array(24); crypto.getRandomValues(bytes); return btoa(String.fromCharCode(...bytes)); },
   getSalt(username) { return this.call('getSalt', { username }); },
+  registrationConfig(username) { return this.call('getSalt',{username,purpose:'register'}); },
   login(username, hash, upgrade, withData) {
     return this.call('login', { username, hash, ...(upgrade || {}), ...(withData ? { withData: true } : {}) });
   },
@@ -3004,7 +3007,7 @@ byId('authForm').onsubmit = async (e) => {
       Session.set(u,res.token,res.accountId,byId('rememberLogin').checked); enterApp(res && res.data ? res.data : null);
     } else {
       // 先向服务端取得当前目标迭代次数，避免 PASSWORD_ITERATIONS 与前端常量不一致。
-      const kdfConfig = await Api.getSalt(u);
+      const kdfConfig = await Api.registrationConfig(u);
       const iterations = clamp(kdfConfig.targetIterations || kdfConfig.iterations, 100000, 2000000, 600000);
       const salt = Api.generateSalt();
       const hash = await Api.deriveHash(p, salt, 'PBKDF2-SHA256', iterations);
