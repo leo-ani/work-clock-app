@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F2F2F7">
 <meta name="color-scheme" content="light dark">
-<meta name="app-version" content="V6.4.1">
+<meta name="app-version" content="V6.4.2">
 <meta name="api-base" content="https://api.leoani.dpdns.org/">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-pqgVgkJYTI8/ye85zBz9YhiCFtafq4BN1IyDCEBgfd8='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-HfaL2LobQEimxt/MorAMwqXFG7LJYDaAoioKLQL7bZw='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>工时记录助手</title>
 <style>
 :root{
@@ -433,6 +433,9 @@ body{background:var(--sys-bg);}
   .header,.tab-bar{background:rgba(28,28,30,.94);}
   #calGrid .day.selected .day-num,#calGrid .day.selected .day-sub{color:var(--sys-bg)!important;}
 }
+.remember-option{display:flex;align-items:center;gap:8px;margin:8px 0;color:var(--sys-text);font-size:14px;cursor:pointer;}
+.remember-option input{width:18px;height:18px;accent-color:var(--brand);}
+.remember-option[hidden]{display:none;}
 </style>
 </head>
 <body>
@@ -454,6 +457,7 @@ body{background:var(--sys-bg);}
       <label for="confirmPassword">确认密码</label>
       <input type="password" id="confirmPassword" placeholder="再次输入密码" autocomplete="new-password">
     </div>
+    <label id="rememberGroup" class="remember-option"><input type="checkbox" id="rememberLogin" checked>在此设备保持登录</label>
     <button class="auth-btn" id="authBtn" type="submit">登录</button>
     <div style="text-align:center;margin-top:16px;font-size:13px;color:var(--sys-text-sec);">
       <span id="authSwitchText">还没有账号？</span>
@@ -726,6 +730,9 @@ body{background:var(--sys-bg);}
       </div>
 
       <div class="settings-section">
+        <div class="settings-card"><label class="settings-row" for="keepDeviceLogin"><span>在此设备保持登录</span><input id="keepDeviceLogin" type="checkbox"></label></div>
+      </div>
+      <div class="settings-section">
         <div class="settings-title">数据管理</div>
         <div class="settings-card">
           <button class="settings-action" id="openExportBtn" type="button">
@@ -958,7 +965,7 @@ body{background:var(--sys-bg);}
 <script>
 (function(){
 "use strict";
-const APP_VERSION = 'V6.4.1';
+const APP_VERSION = 'V6.4.2';
 // 暴露版本号，便于在控制台确认线上构建（window.__APP_VERSION__）
 try { window.__APP_VERSION__ = APP_VERSION; } catch (e) {}
 const SCHEMA_VERSION = 4;
@@ -1240,16 +1247,22 @@ const Api = {
   token: null,
   async call(action, payload, opts = {}) {
     const generation=Session.generation;
+    const sentToken=this.token;
     const ctrl=new AbortController();
     const timer=setTimeout(()=>ctrl.abort(),25000);
     try {
       const res=await fetch(API_BASE,{method:'POST',headers:{'Content-Type':'application/json',
-        ...(this.token?{Authorization:'Bearer '+this.token}:{})},body:JSON.stringify({action,...payload,protocol:64}),
+        ...(sentToken?{Authorization:'Bearer '+sentToken}:{})},body:JSON.stringify({action,...payload,protocol:64}),
         signal:ctrl.signal,cache:'no-store'});
       const raw=await res.text();
       if (Session.generation!==generation) throw ApiError('会话已更换','STALE_SESSION',0);
       let data;
       try {data=JSON.parse(raw);} catch {}
+      if (res.status===401 && data?.code==='SESSION_EXPIRED' && sentToken && !opts.retried) {
+        Session.reconcile();
+        if (generation!==Session.generation) throw ApiError('会话已更换','STALE_SESSION',0);
+        if (this.token && this.token!==sentToken) return this.call(action,payload,{retried:true});
+      }
       if (!res.ok) throw ApiError(data?.error || '请求失败',data?.code || 'HTTP_ERROR',res.status,num(res.headers.get('Retry-After'))*1000);
       let valid=isObject(data) && data.success===true;
       if (action==='getData') valid=validSnapshot(data) && data.accountId===Session.accountId;
@@ -1585,22 +1598,105 @@ const Store={
     return false;
   }
 };
+const TAB_SESSION = 'wc64_session';
+const DEVICE_LOGIN = 'wc642_active_login';
+const deviceKey = id => 'wc642_token_' + id;
+function validLoginId(id){return typeof id==='string' && /^[0-9a-f]{32}$/.test(id);}
+function sessionExpiry(session){
+  // Only a local expiry/identity hint. The Worker verifies each authenticated request.
+  try {
+    const [part,signature,extra] = session.token.split('.');
+    if (!signature || extra!==undefined) return 0;
+    const bytes = Uint8Array.from(atob(part.replace(/-/g,'+').replace(/_/g,'/')), ch=>ch.charCodeAt(0));
+    const data = JSON.parse(new TextDecoder().decode(bytes));
+    if (data.v!==3 || !validLoginId(session.accountId) || data.a!==session.accountId ||
+        !session.username || data.u!==session.username || !Number.isSafeInteger(data.exp)) return 0;
+    return data.exp;
+  } catch { return 0; }
+}
+function readTabSession(){
+  try {return JSON.parse(sessionStorage.getItem(TAB_SESSION));} catch {return null;}
+}
+function writeTabSession(session){
+  try {
+    if (session) sessionStorage.setItem(TAB_SESSION,JSON.stringify(session));
+    else sessionStorage.removeItem(TAB_SESSION);
+  } catch {}
+}
+function forgetDevice(id){
+  if (!validLoginId(id)) return;
+  if (safeGet(DEVICE_LOGIN)===id) safeRemove(DEVICE_LOGIN);
+  safeRemove(deviceKey(id));
+}
 const Session={
-  generation:0,token:null,username:null,accountId:null,
-  init(){
-    try {const old=JSON.parse(sessionStorage.getItem('wc64_session') || 'null');
-      if (old?.token && /^[0-9a-f]{32}$/.test(old.accountId)) this.set(old.username,old.token,old.accountId);
-    } catch {}
-    safeRemove(SESSION_KEY);safeRemove(USER_KEY);
+  generation:0,token:null,username:null,accountId:null,deviceId:null,
+  snapshot(token=this.token){return {username:this.username,accountId:this.accountId,token};},
+  activate(session,deviceId=null){
+    this.generation++;
+    this.username=session.username;this.accountId=session.accountId;
+    this.token=session.token;Api.token=session.token;this.deviceId=deviceId;
   },
-  set(username,token,accountId){this.generation++;this.username=username;this.accountId=accountId;this.refresh(token);},
+  init(){
+    safeRemove(SESSION_KEY);safeRemove(USER_KEY);
+    const now=Math.floor(Date.now()/1000);
+    const tab=readTabSession();
+    if (tab && sessionExpiry(tab)>now) {this.activate(tab);return;}
+    writeTabSession(null);
+    const id=safeGet(DEVICE_LOGIN);
+    if (!validLoginId(id)) return;
+    const device=safeJson(deviceKey(id));
+    if (device && sessionExpiry(device)>now) this.activate(device,id);
+    else forgetDevice(id);
+  },
+  set(username,token,accountId,remember=false){
+    this.activate({username,token,accountId});
+    this.setPersistence(remember,true);
+  },
+  setPersistence(remember,explicitLogin=false){
+    const previous=this.deviceId;
+    const old=safeGet(DEVICE_LOGIN);
+    const session=this.snapshot();
+    this.deviceId=null;
+    if (remember) {
+      const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+      if (safeSet(deviceKey(id),JSON.stringify(session)) && safeSet(DEVICE_LOGIN,id)) {
+        this.deviceId=id;
+        writeTabSession(null);
+        forgetDevice(old);
+        return;
+      }
+      safeRemove(deviceKey(id));
+      toast('浏览器未能保持登录，此次会话仅限当前标签页');
+    }
+    if (previous===old || explicitLogin) forgetDevice(old);
+    writeTabSession(session);
+  },
   refresh(token){
+    const updated=this.snapshot(token);
+    const expires=sessionExpiry(updated);
+    if (expires<=Math.floor(Date.now()/1000) || expires<sessionExpiry(this.snapshot())) return;
+    if (this.deviceId){
+      if (safeGet(DEVICE_LOGIN)!==this.deviceId) return;
+      const saved=safeJson(deviceKey(this.deviceId));
+      if (saved?.accountId===this.accountId && saved.username===this.username && sessionExpiry(saved)>expires) token=saved.token;
+      else if (!safeSet(deviceKey(this.deviceId),JSON.stringify(updated))) toast('浏览器未能保存续期，下次可能需要重新登录');
+      // A late reply may update its own token slot, never the active-login pointer.
+      if (safeGet(DEVICE_LOGIN)!==this.deviceId) {safeRemove(deviceKey(this.deviceId));return;}
+    } else writeTabSession(updated);
     this.token=token;Api.token=token;
-    try {sessionStorage.setItem('wc64_session',JSON.stringify({username:this.username,token,accountId:this.accountId}));} catch {}
+  },
+  reconcile(){
+    if (!this.deviceId) return;
+    if (safeGet(DEVICE_LOGIN)!==this.deviceId) {forceLogout();return;}
+    const saved=safeJson(deviceKey(this.deviceId));
+    if (saved && saved.accountId===this.accountId && saved.username===this.username &&
+        sessionExpiry(saved)>sessionExpiry(this.snapshot())) {
+      this.token=saved.token;Api.token=saved.token;
+    }
   },
   clear(){
-    this.generation++;this.username=null;this.accountId=null;this.token=null;Api.token=null;
-    try {sessionStorage.removeItem('wc64_session');} catch {}
+    forgetDevice(this.deviceId);writeTabSession(null);
+    this.generation++;this.username=null;this.accountId=null;this.token=null;this.deviceId=null;Api.token=null;
   }
 };
 
@@ -2873,6 +2969,7 @@ function toast(msg) {
 
 let isLoginMode = true;
 function updateAuthUI(mode) {
+  byId('rememberGroup').hidden = mode !== 'login';
   byId('authSubtitle').textContent = mode === 'login' ? '登录到您的账户' : '创建新账号';
   byId('authBtn').textContent = mode === 'login' ? '登录' : '注册';
   byId('confirmGroup').classList.toggle('hidden', mode === 'login');
@@ -2904,7 +3001,7 @@ byId('authForm').onsubmit = async (e) => {
       }
       // withData: 登录响应里直接带回用户数据，省掉紧随其后的一次 getData 往返
       const res = await Api.login(u, hash, upgrade, true);
-      Session.set(u,res.token,res.accountId); enterApp(res && res.data ? res.data : null);
+      Session.set(u,res.token,res.accountId,byId('rememberLogin').checked); enterApp(res && res.data ? res.data : null);
     } else {
       // 先向服务端取得当前目标迭代次数，避免 PASSWORD_ITERATIONS 与前端常量不一致。
       const kdfConfig = await Api.getSalt(u);
@@ -2919,7 +3016,15 @@ byId('authForm').onsubmit = async (e) => {
   } finally { byId('authBtn').disabled = false; byId('authBtn').textContent = isLoginMode ? '登录' : '注册'; }
 };
 
+byId('keepDeviceLogin').addEventListener('change',event=>{
+  if (!Session.token) return;
+  const checkbox=event.target;
+  // A storage preference is not an account change: preserve in-flight sync.
+  Session.setPersistence(checkbox.checked);
+  checkbox.checked=!!Session.deviceId;
+});
 function enterApp(preloaded) {
+  byId('keepDeviceLogin').checked=!!Session.deviceId;
   byId('authPage').style.display = 'none'; byId('app').style.display = 'flex';
   Holiday.ensure(); Store.reset(); Store.load(); byId('taxIncome').value='';
   if (validSnapshot(preloaded) && preloaded.accountId===Session.accountId) {
@@ -2964,6 +3069,11 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
   window.addEventListener('online', () => { if (Session.token && Store._cachePending) Store.flush(); });
 }
 
+window.addEventListener('storage',event=>{
+  if (event.key===null || event.key===DEVICE_LOGIN || (Session.deviceId && event.key===deviceKey(Session.deviceId))) Session.reconcile();
+});
+window.addEventListener('pageshow',()=>Session.reconcile());
+document.addEventListener('visibilitychange',()=>{if (document.visibilityState==='visible') Session.reconcile();});
 Session.init();
 if (Session.username && Session.token) enterApp();
 else { byId('authPage').style.display = 'flex'; updateAuthUI('login'); }
