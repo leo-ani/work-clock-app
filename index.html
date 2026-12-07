@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F2F2F7">
 <meta name="color-scheme" content="light dark">
-<meta name="app-version" content="V6.4.3">
+<meta name="app-version" content="V6.4.4">
 <meta name="api-base" content="https://api.leoani.dpdns.org/">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-yHU5+96sGKVx8Pa5FrppSfLgygYL/w05IVa5JKaw/Mg='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-2R9ff62T5JLSDqiDw39ifXpfbDRXaEiGhLrL47PwgCA='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>工时记录助手</title>
 <style>
 :root{
@@ -457,7 +457,7 @@ body{background:var(--sys-bg);}
       <label for="confirmPassword">确认密码</label>
       <input type="password" id="confirmPassword" placeholder="再次输入密码" autocomplete="new-password">
     </div>
-    <label id="rememberGroup" class="remember-option"><input type="checkbox" id="rememberLogin" checked>在此设备保持登录</label>
+    <label id="rememberGroup" class="remember-option"><input type="checkbox" id="rememberLogin">在此私人设备保持登录</label>
     <button class="auth-btn" id="authBtn" type="submit">登录</button>
     <div style="text-align:center;margin-top:16px;font-size:13px;color:var(--sys-text-sec);">
       <span id="authSwitchText">还没有账号？</span>
@@ -730,7 +730,7 @@ body{background:var(--sys-bg);}
       </div>
 
       <div class="settings-section">
-        <div class="settings-card"><label class="settings-row" for="keepDeviceLogin"><span>在此设备保持登录</span><input id="keepDeviceLogin" type="checkbox"></label></div>
+        <div class="settings-card"><label class="settings-row" for="keepDeviceLogin"><span>在此私人设备保持登录</span><input id="keepDeviceLogin" type="checkbox"></label></div>
       </div>
       <div class="settings-section">
         <div class="settings-title">数据管理</div>
@@ -763,7 +763,7 @@ body{background:var(--sys-bg);}
             <div class="icon-box" style="background:var(--sys-red);">
               <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
             </div>
-            <div style="flex:1;"><div class="t">注销账号</div><div class="d">永久删除云端与本地数据</div></div>
+            <div style="flex:1;"><div class="t">注销账号</div><div class="d">验证当前密码后删除账号及工时</div></div>
           </button>
           <button class="settings-action danger" id="logoutBtn" type="button">
             <div class="icon-box" style="background:var(--sys-gray);color:var(--sys-text-sec);">
@@ -915,6 +915,19 @@ body{background:var(--sys-bg);}
   </div>
 </div>
 
+<div class="modal-overlay" id="deleteModal" role="dialog" aria-modal="true" aria-labelledby="deleteTitle">
+  <form id="deleteForm" class="modal-content">
+    <div class="modal-header"><div class="modal-title" id="deleteTitle">注销账号</div></div>
+    <p id="deleteWarning"></p>
+    <div class="form-group"><label for="deletePassword">当前密码</label><input type="password" id="deletePassword" autocomplete="current-password" required></div>
+    <div id="deleteError" role="alert"></div>
+    <div class="action-btns">
+      <button type="button" class="action-btn btn-cancel" data-close="deleteModal">取消</button>
+      <button type="submit" class="action-btn" id="confirmDelete" style="background:var(--sys-red);color:white">永久注销</button>
+    </div>
+  </form>
+</div>
+
 <div class="modal-overlay" id="passwordModal" role="dialog" aria-modal="true" aria-label="修改密码">
   <div class="modal-content">
     <div class="modal-header"><div class="modal-title">修改密码</div><button aria-label="关闭" class="modal-close" data-close="passwordModal">✕</button></div>
@@ -965,7 +978,7 @@ body{background:var(--sys-bg);}
 <script>
 (function(){
 "use strict";
-const APP_VERSION = 'V6.4.3';
+const APP_VERSION = 'V6.4.4';
 // 暴露版本号，便于在控制台确认线上构建（window.__APP_VERSION__）
 try { window.__APP_VERSION__ = APP_VERSION; } catch (e) {}
 const SCHEMA_VERSION = 4;
@@ -1010,9 +1023,14 @@ const isValidDateKey = key => parseDateKey(key) !== null;
 const isWeekend = d => d.getDay() === 0 || d.getDay() === 6;
 function escapeHtml(v){ if(v===null||v===undefined)return ''; return String(v).replace(/[&<>"'`]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c])); }
 
-function safeGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
-function safeSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return false;}}
-function safeRemove(k){try{localStorage.removeItem(k);}catch(e){}}
+function storageFor(key) {
+  if (key.startsWith('wc64_cache_') || key.startsWith(CACHE_PREFIX))
+    return Session.deviceId ? localStorage : sessionStorage;
+  return localStorage;
+}
+function safeGet(k){try{return storageFor(k).getItem(k);}catch(e){return null;}}
+function safeSet(k,v){try{storageFor(k).setItem(k,v);return true;}catch(e){return false;}}
+function safeRemove(k){try{storageFor(k).removeItem(k);}catch(e){}}
 function safeJson(k){const r=safeGet(k);if(!r)return null;try{return JSON.parse(r);}catch(e){return null;}}
 
 const fmt = {
@@ -1255,6 +1273,7 @@ const Api = {
         ...(sentToken?{Authorization:'Bearer '+sentToken}:{})},body:JSON.stringify({action,...payload,protocol:64}),
         signal:ctrl.signal,cache:'no-store'});
       const raw=await res.text();
+      if (sentToken && Session.generation===generation) Session.reconcile();
       if (Session.generation!==generation) throw ApiError('会话已更换','STALE_SESSION',0);
       let data;
       try {data=JSON.parse(raw);} catch {}
@@ -1324,7 +1343,7 @@ const Api = {
     for (const k of [...Object.keys(data.records),...Object.keys(data.deleted)]) {delete records[k];delete deleted[k];}
     return {data:{...delta,records:Object.assign(records,delta.records),deleted:Object.assign(deleted,delta.deleted)}};
   },
-  deleteUser(username) { return this.call('deleteUser', { username }); },
+  deleteUser(username,currentHash) { return this.call('deleteUserVerified', { username,currentHash }); },
   clearData(username,expected) {return this.call('clearData',{username,expected});},
   changePassword(username, oldHash, newHash, newSalt, iterations) { return this.call('changePassword', { username, oldHash, newHash, newSalt, iterations }); }
 };
@@ -1396,13 +1415,54 @@ function editBaseline(state) {
   // Record edits replace whole records. Preference controls mutate nested values.
   return {...copy(prefsOf(state)), records:{...state.records}, deleted:{...state.deleted}};
 }
-function journalKeys(prefix) {
+function journalKeys(prefix, storage = storageFor(prefix)) {
   const keys = [];
-  for (let index = 0; index < localStorage.length; index++) {
-    const key = localStorage.key(index);
+  for (let index = 0; index < storage.length; index++) {
+    const key = storage.key(index);
     if (key?.startsWith(prefix)) keys.push(key);
   }
   return keys.sort();
+}
+// Move this account's data only after authentication. Keep the source until all
+// entries have been copied, including older offline edits and recovery backups.
+function moveAccountCache(remember, legacyEligible) {
+  const dest = remember ? localStorage : sessionStorage;
+  const src = remember ? sessionStorage : localStorage;
+  const baseKey = Store.cacheKey;
+  const keys = journalKeys(baseKey,src);
+  const legacy = CACHE_PREFIX + Session.username;
+  if (legacyEligible && src.getItem(legacy) !== null) keys.push(legacy);
+  const staged=[];
+  for (const key of keys) {
+    const value=src.getItem(key);
+    if (value===null) continue;
+    const previous=dest.getItem(key);
+    let next=value;
+    if (previous!==null && previous!==value) {
+      if (key!==baseKey) throw Error('有两份不同的本机备份，请先分别导出');
+      const a=JSON.parse(previous), b=JSON.parse(value);
+      if (hasChanges(a.edits || {}) || hasChanges(b.edits || {}))
+        throw Error('有旧版待传记录，请在原登录模式下先同步或导出');
+      if (a.base.epoch>b.base.epoch || (a.base.epoch===b.base.epoch && a.base.dataRev>=b.base.dataRev)) next=previous;
+    }
+    staged.push({key,value,previous,next});
+  }
+  const written=[];
+  try {
+    for (const item of staged) {
+      if (item.previous===item.next) continue;
+      dest.setItem(item.key,item.next);
+      written.push(item);
+    }
+  } catch(error) {
+    for (const {key,previous,next} of written.reverse()) {
+      if (dest.getItem(key)!==next) continue;
+      if (previous===null) dest.removeItem(key);
+      else dest.setItem(key,previous);
+    }
+    throw error;
+  }
+  for (const {key,value} of staged) if (src.getItem(key)===value) src.removeItem(key);
 }
 const Store={
   base:null,state:defaultUserData(),syncStatus:'idle',inflight:null,paused:false,cacheOK:true,
@@ -1423,6 +1483,7 @@ const Store={
   },
   persist(){
     if (!this.base || !Session.accountId) return;
+    if (Session.deviceId && safeGet(DEVICE_LOGIN) !== Session.deviceId) return;
     const edits = changesBetween(this.previous || this.base, this.state);
     if (hasChanges(edits)) {
       const suffix = Date.now()+'_'+journalWriter+'_'+String(++journalSequence).padStart(10,'0');
@@ -1594,7 +1655,10 @@ const Store={
       if (current()) {this.syncStatus='pending';this.retry();}
     } catch(e) {
       if (!current()) return false;
-      if (e.status===401 || e.code==='USER_NOT_FOUND') {forceLogout();return false;}
+      if (e.status===401 || e.code==='USER_NOT_FOUND') {
+        if (!logoutInProgress) forceLogout();
+        return false;
+      }
       this.syncStatus='error';this.persist();toast(e.message);
       if (e.status>=500 || e.status===429 || ['TIMEOUT','NETWORK'].includes(e.code)) this.retry(e);
     }
@@ -1602,8 +1666,8 @@ const Store={
   }
 };
 const TAB_SESSION = 'wc64_session';
-const DEVICE_LOGIN = 'wc642_active_login';
-const deviceKey = id => 'wc642_token_' + id;
+const DEVICE_LOGIN = 'wc644_active_login';
+const deviceKey = id => 'wc644_token_' + id;
 function validLoginId(id){return typeof id==='string' && /^[0-9a-f]{32}$/.test(id);}
 function sessionExpiry(session){
   // Only a local expiry/identity hint. The Worker verifies each authenticated request.
@@ -1641,6 +1705,10 @@ const Session={
   },
   init(){
     safeRemove(SESSION_KEY);safeRemove(USER_KEY);
+    // Older versions preselected persistent login. Obtain explicit consent once.
+    const previousDevice = safeGet('wc642_active_login');
+    if (validLoginId(previousDevice)) safeRemove('wc642_token_' + previousDevice);
+    safeRemove('wc642_active_login');
     const now=Math.floor(Date.now()/1000);
     const tab=readTabSession();
     if (tab && sessionExpiry(tab)>now) {this.activate(tab);return;}
@@ -2138,6 +2206,11 @@ function openModal(modal){
   modal.querySelector?.('button')?.focus();
 }
 function closeModal(modal){
+  if (modal === byId('deleteModal')) {
+    if (deleteSubmitting) return;
+    byId('deletePassword').value='';
+    byId('deleteError').textContent='';
+  }
   modal.classList.remove('show');
   byId('app').inert=false;
   modalOrigins.get(modal)?.focus();
@@ -2879,24 +2952,74 @@ byId('clearAllBtn').onclick = async () => {
   } catch(e) {if (generation===Session.generation) toast(e.code==='SYNC_CONFLICT'?'请同步新记录后重新确认清空':e.message);}
   finally {if (generation===Session.generation) {Store.paused=false;byId('app').inert=false;}}
 };
+let logoutInProgress=false;
+function canCleanOlderLocalCache() {
+  return !Session.deviceId && !safeGet(DEVICE_LOGIN);
+}
+function olderLocalDataRemains() {
+  if (!canCleanOlderLocalCache()) return false;
+  try {
+    return journalKeys(Store.cacheKey,localStorage).length>0 ||
+      (Store.base?.legacyCacheEligible && localStorage.getItem(CACHE_PREFIX+Session.username)!==null);
+  } catch {return false;}
+}
+function hasOfflineData() {
+  const old = Store.base?.legacyCacheEligible && safeJson(CACHE_PREFIX+Session.username);
+  return olderLocalDataRemains() || Store._cachePending || Store.volatile.size > 0 || Store.otherPending() ||
+    !!safeGet(Store.cacheKey+'_recovery') || (old?.state && (old.pending!==false || old.dirty));
+}
 byId('logoutBtn').onclick = async () => {
-  const generation=Session.generation;
-  if (!confirm('退出登录？云端数据不会被删除。未同步的数据会保留在本机，下次登录继续同步。')) return;
+  if (logoutInProgress) return;
+  const generation=Session.generation, shared=!Session.deviceId;
+  const message = shared ? '退出并清除此账号在当前标签页的缓存？已同步的云端记录将保留。'
+    : '退出此设备？云端数据将保留，待传记录可在本机下次登录后继续同步。';
+  if (!confirm(message)) return;
+  logoutInProgress=true;
+  byId('app').inert=true;
   try {
     if (Store.inflight) await Store.inflight;
-    if (Session.token && (Store._cachePending || Store.settingsDirty || Store.syncStatus === 'pending' || Store.syncStatus === 'error')) {
-      await Store.flush();
-    }
-  } catch (e) { /* 缓存会保留，退出不应清除未同步数据 */ }
-  if (generation!==Session.generation) return;
-  if (Store._cachePending && !Store.cacheOK) {toast('待传内容未能写入本机，请先导出');return;}
-  if (Store._cachePending) toast('部分数据尚未上传，已保存在本机');
-  forceLogout();
+    if (generation!==Session.generation) return;
+    Store.persist();
+    if (Store.base && (Store._cachePending || Store.otherPending())) await Store.flush();
+    if (generation!==Session.generation) return;
+    if (shared && hasOfflineData() && !confirm('仍有未同步记录或旧缓存。点“取消”返回，可在“我的 → 导出数据”保存；点“确定”清除此账号的这些本机副本并退出。')) return;
+    if (!shared && Store._cachePending && !Store.cacheOK) {toast('待传内容未能保存，请先导出');return;}
+    const cleaned=forceLogout({discardCache:shared});
+    if (shared && cleaned) window.location.reload?.();
+  } catch(e) {toast(e.message || '退出未完成，请重试');}
+  finally {logoutInProgress=false;byId('app').inert=false;}
 };
-byId('deleteAccountBtn').onclick = async () => {
-  if (!confirm('注销将删除在线账号与本机缓存。曾启用 GitHub 旧备份时，历史副本需另行清理。继续注销？')) return;
-  const generation=Session.generation;
-  try { await Api.deleteUser(Session.username); if (generation!==Session.generation) return; forceLogout({ discardCache: true }); toast('账号已注销'); } catch(e) { toast('注销失败：' + e.message); }
+
+let deleteSubmitting=false;
+byId('deleteAccountBtn').onclick = () => {
+  byId('deleteWarning').textContent='将永久删除 '+Session.username+' 的在线账号和工时。GitHub 或已导出的历史备份需要另行清理。';
+  byId('deletePassword').value='';byId('deleteError').textContent='';
+  openModal(byId('deleteModal'));
+  byId('deletePassword').focus?.();
+};
+byId('deleteForm').onsubmit = async event => {
+  event.preventDefault();
+  const input=byId('deletePassword'), password=input.value;
+  if (!password || deleteSubmitting) return;
+  const generation=Session.generation, username=Session.username;
+  const submit=byId('confirmDelete');
+  deleteSubmitting=true;submit.disabled=true;input.value='';
+  byId('deleteError').textContent='正在验证…';
+  try {
+    const {salt,kdf,iterations}=await Api.getSalt(username);
+    const currentHash=await Api.deriveHash(password,salt,kdf,iterations);
+    if (generation!==Session.generation) return;
+    await Api.deleteUser(username,currentHash);
+    if (generation!==Session.generation) return;
+    const cleaned=forceLogout({discardCache:true,deleted:true});
+    toast('账号已注销');
+    if (cleaned) window.location.reload?.();
+  } catch(e) {
+    if (generation===Session.generation) {
+      byId('deleteError').textContent=e.code==='INVALID_ACTION' ? '请先部署支持密码验证的新版 Worker' : e.message || '注销失败，请重试';
+      input.focus?.();
+    }
+  } finally {deleteSubmitting=false;submit.disabled=false;}
 };
 
 /* 修改密码 */
@@ -3004,6 +3127,7 @@ byId('authForm').onsubmit = async (e) => {
       }
       // withData: 登录响应里直接带回用户数据，省掉紧随其后的一次 getData 往返
       const res = await Api.login(u, hash, upgrade, true);
+      byId('password').value='';
       Session.set(u,res.token,res.accountId,byId('rememberLogin').checked); enterApp(res && res.data ? res.data : null);
     } else {
       // 先向服务端取得当前目标迭代次数，避免 PASSWORD_ITERATIONS 与前端常量不一致。
@@ -3012,6 +3136,7 @@ byId('authForm').onsubmit = async (e) => {
       const salt = Api.generateSalt();
       const hash = await Api.deriveHash(p, salt, 'PBKDF2-SHA256', iterations);
       await Api.register(u, hash, salt, iterations);
+      byId('confirmPassword').value='';
       toast('注册成功，请登录'); isLoginMode = true; updateAuthUI('login'); byId('password').value = '';
     }
   } catch (err) {
@@ -3022,11 +3147,31 @@ byId('authForm').onsubmit = async (e) => {
 byId('keepDeviceLogin').addEventListener('change',event=>{
   if (!Session.token) return;
   const checkbox=event.target;
-  // A storage preference is not an account change: preserve in-flight sync.
-  Session.setPersistence(checkbox.checked);
+  if (Store.inflight || logoutInProgress) {
+    checkbox.checked=!!Session.deviceId;toast('同步中，请稍后切换');return;
+  }
+  const remember=checkbox.checked, previous=!!Session.deviceId;
+  try {
+    Store.persist();
+    moveAccountCache(remember,Store.base?.legacyCacheEligible);
+    Session.setPersistence(remember);
+    if (!!Session.deviceId !== remember) moveAccountCache(false,Store.base?.legacyCacheEligible);
+    Store.collect();
+  } catch(e) {
+    checkbox.checked=previous;
+    toast('未完成缓存转移，请先同步或导出。'+e.message);
+  }
   checkbox.checked=!!Session.deviceId;
 });
 function enterApp(preloaded) {
+  // A temporary session must not take another active device session's journals.
+  if (Session.deviceId || canCleanOlderLocalCache()) {
+    try {
+      const source=Session.deviceId ? sessionStorage : localStorage;
+      const eligible=preloaded?.legacyCacheEligible ?? JSON.parse(source.getItem(Store.cacheKey) || 'null')?.base?.legacyCacheEligible;
+      moveAccountCache(!!Session.deviceId,eligible);
+    } catch(e) {toast('旧缓存未完全转移，请在原模式下恢复或导出。');}
+  }
   byId('keepDeviceLogin').checked=!!Session.deviceId;
   byId('authPage').style.display = 'none'; byId('app').style.display = 'flex';
   Holiday.ensure(); Store.reset(); Store.load(); byId('taxIncome').value='';
@@ -3038,19 +3183,28 @@ function enterApp(preloaded) {
   syncSettingsUI();renderAll();updateSyncUI();
 }
 function forceLogout(options={}) {
-  if (Store.base) {
-    Store.persist();
-    if (options.discardCache || (!Store._cachePending && Store.cacheOK && !Store.otherPending())) safeRemove(Store.cacheKey);
-    if (options.discardCache) {
-      Store.collect();Store.retire([...Store.entries.keys()]);
-      safeRemove(Store.cacheKey+'_recovery');
-      if (Store.base.legacyCacheEligible) safeRemove(CACHE_PREFIX+Session.username);
+  if (options.discardCache && Session.accountId) {
+    const scopes=[Session.deviceId ? 'localStorage' : 'sessionStorage'];
+    if (options.deleted || canCleanOlderLocalCache()) scopes.push(Session.deviceId ? 'sessionStorage' : 'localStorage');
+    for (const scope of scopes) {
+      try {
+        const storage=window[scope];
+        for (const key of journalKeys(Store.cacheKey,storage)) storage.removeItem(key);
+        if (Store.base?.legacyCacheEligible) storage.removeItem(CACHE_PREFIX+Session.username);
+      } catch {options.cleanupFailed=true;}
     }
+  } else if (Store.base && (!Session.deviceId || safeGet(DEVICE_LOGIN)===Session.deviceId)) {
+    Store.persist();
+    if (!Store._cachePending && Store.cacheOK && !Store.otherPending()) safeRemove(Store.cacheKey);
   }
   Session.clear();Store.reset();draft={};
+  byId('username').value='';byId('rememberLogin').checked=false;
+  for (const id of ['oldPassword','newPassword','newPassword2','deletePassword']) byId(id).value='';
   for (const m of document.querySelectorAll('.modal-overlay.show')) m.classList.remove('show');
   byId('taxIncome').value='';byId('app').inert=false;byId('app').style.display='none';byId('authPage').style.display='flex';
   byId('password').value='';byId('confirmPassword').value='';isLoginMode=true;updateAuthUI('login');updateSyncUI();
+  if (options.cleanupFailed) toast('浏览器未允许完整清理，请清除此网站的数据');
+  return !options.cleanupFailed;
 }
 
 byId('syncPill').onclick = () => {
@@ -3074,6 +3228,11 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 
 window.addEventListener('storage',event=>{
   if (event.key===null || event.key===DEVICE_LOGIN || (Session.deviceId && event.key===deviceKey(Session.deviceId))) Session.reconcile();
+});
+window.addEventListener('beforeunload',event=>{
+  if (Session.token && !Session.deviceId && (Store._cachePending || Store.volatile.size)) {
+    event.preventDefault();event.returnValue='';
+  }
 });
 window.addEventListener('pageshow',()=>Session.reconcile());
 document.addEventListener('visibilitychange',()=>{if (document.visibilityState==='visible') Session.reconcile();});
