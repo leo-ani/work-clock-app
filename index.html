@@ -3,11 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#F2F2F7">
+<meta name="theme-color" content="#f4f7f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101b19" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
-<meta name="app-version" content="V6.4.4">
+<meta name="app-version" content="V6.4.5">
 <meta name="api-base" content="https://api.leoani.dpdns.org/">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-2R9ff62T5JLSDqiDw39ifXpfbDRXaEiGhLrL47PwgCA='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-0g6Q2UBsYwlBhSw7gJIGInZYC6koMHtj+wGsNgx2wFk='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>工时记录助手</title>
 <style>
 :root{
@@ -436,13 +437,223 @@ body{background:var(--sys-bg);}
 .remember-option{display:flex;align-items:center;gap:8px;margin:8px 0;color:var(--sys-text);font-size:14px;cursor:pointer;}
 .remember-option input{width:18px;height:18px;accent-color:var(--brand);}
 .remember-option[hidden]{display:none;}
+
+/* 同一个内容区在窄屏按操作顺序排列，宽屏并排呈现。 */
+:root {
+  --sys-bg: #f4f7f6;
+  --sys-surface: #fff;
+  --sys-text: #162d28;
+  --sys-text-sec: #526760;
+  --sys-gray: #e7eeea;
+  --sys-border: #d6e2dc;
+  --sys-red: #aa3c37;
+  --sys-blue: #226488;
+  --sys-orange: #c57620;
+  --brand: #146750;
+  --brand-soft: #e3f2eb;
+  --brand-graphic: #368262;
+  --accent-btn: #125b48;
+  --summary-bg: #174e42;
+  --summary-fg: #fff;
+  --summary-muted: #c5e2d6;
+  --surface-shadow: 0 3px 14px rgba(21,58,44,.04);
+  --radius-l: 20px;
+  --radius-m: 12px;
+  --page-gutter: clamp(12px, 3.5vw, 36px);
+  --content-width: 1120px;
+}
+@media (prefers-color-scheme:dark) {
+  :root {
+    --sys-bg:#101b19; --sys-surface:#192824; --sys-text:#edf6f1;
+    --sys-text-sec:#acc1b7; --sys-gray:#2a3b34; --sys-border:#344b40;
+    --sys-red:#ff9a90; --sys-blue:#8ec7ed; --sys-orange:#e5ab64;
+    --brand:#8cd7af; --brand-soft:#233f34; --brand-graphic:#81cd9e;
+    --accent-btn:#25684e; --summary-bg:#174b3e;
+    --summary-muted:#cce7d9; --surface-shadow:none;
+  }
+}
+body {font-size:1rem;line-height:1.5;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;}
+button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible {outline:3px solid var(--sys-blue);outline-offset:2px;}
+#app {max-width:none;box-shadow:none;overflow:hidden;}
+.header {flex:none;padding:var(--safe-top) var(--page-gutter) 0;background:var(--sys-surface);backdrop-filter:none;border-bottom:1px solid var(--sys-border);}
+.header-top {min-height:58px;width:100%;max-width:var(--content-width);margin:auto;gap:10px;}
+.header-top-left {gap:9px;flex-shrink:0;}
+.brand-mark {width:34px;height:34px;display:inline-grid;place-items:center;border-radius:11px;background:var(--accent-btn);color:white;}
+.brand-mark .app-icon-svg {width:22px;height:22px;color:inherit;}
+.app-name {font-size:1.13rem;font-weight:740;letter-spacing:.01em;}
+.sync-pill {min-height:42px;max-width:48%;font-size:.83rem;font-weight:650;padding:5px 12px;}
+.page-scroll {min-height:0;padding:18px var(--page-gutter) 0;scrollbar-width:thin;scroll-behavior:auto;}
+.page-scroll::-webkit-scrollbar {width:6px;}
+.page-scroll::-webkit-scrollbar-thumb {background:var(--sys-border);border-radius:6px;}
+.page {width:100%;max-width:var(--content-width);margin:0 auto;padding-bottom:calc(92px + var(--safe-bottom));}
+.tab-bar {position:fixed;top:auto;bottom:0;left:0;right:0;padding:5px max(8px,env(safe-area-inset-right)) calc(5px + var(--safe-bottom)) max(8px,env(safe-area-inset-left));background:var(--sys-surface);backdrop-filter:none;border-color:var(--sys-border);box-shadow:0 -2px 14px rgba(30,56,43,.035);gap:3px;}
+.tab-item {min-height:46px;gap:1px;border-radius:12px;}
+.tab-item.active {background:var(--brand-soft);}
+.tab-label {font-size:.77rem;}
+.tab-icon {width:21px;height:21px;}
+.overview {background:var(--summary-bg);color:var(--summary-fg);padding:17px clamp(14px,3vw,28px) 19px;border-radius:var(--radius-l);margin-bottom:16px;}
+.overview-heading,.day-heading,.page-intro {display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.overview-heading {border-bottom:1px solid rgba(255,255,255,.18);padding-bottom:11px;}
+.overview-heading h1 {font-size:1rem;font-weight:680;letter-spacing:.035em;}
+.overview-heading span,.h-lbl {color:var(--summary-muted);font-size:.82rem;}
+.header-stats {display:grid;grid-template-columns:1fr 1fr 1.32fr;gap:8px;margin-top:13px;}
+.h-stat {display:flex;flex-direction:column-reverse;gap:1px;text-align:left;align-items:flex-start;padding:0 0 0 13px;border:0;border-left:1px solid rgba(255,255,255,.2);border-radius:0;background:transparent;min-width:0;}
+.h-stat:first-child {padding-left:0;border:0;}
+.h-val {font-size:clamp(1.24rem,3.3vw,2.05rem);font-weight:710;line-height:1.28;margin:0;color:var(--summary-fg);overflow-wrap:anywhere;}
+.record-layout,.stats-layout,.settings-layout,.tool-cards {display:grid;grid-template-columns:minmax(0,1fr);gap:15px;align-items:start;}
+.record-layout>.card,.stats-layout>.card,.settings-section {min-width:0;margin:0;}
+.calendar-panel,.day-panel,.income-card,.stats-overview,.stats-chart-card {background:var(--sys-surface);border:1px solid var(--sys-border);border-radius:var(--radius-l);box-shadow:var(--surface-shadow);}
+.calendar-panel {padding:10px clamp(5px,1vw,14px) 12px;}
+.month-nav {padding:0 5px 9px;border-bottom:1px solid var(--sys-border);gap:4px;}
+.month-controls {display:flex;align-items:center;gap:2px;flex:none;}
+.month-title,.day-heading h2,.section-title,.stats-chart-heading h2 {font-size:1.03rem;line-height:1.35;font-weight:720;letter-spacing:0;}
+.month-btn,#goToday {border-radius:10px;box-shadow:none;color:var(--brand);background:transparent;min-height:44px;}
+.month-btn {width:44px;height:44px;}
+.month-btn svg {width:19px;height:19px;}
+#goToday {font-size:.82rem;padding:5px 6px;}
+#calendarCard {padding-top:10px;}
+.weekdays {font-size:.82rem;margin:0 0 6px;}
+.days-grid,.weekdays {grid-template-columns:repeat(7,minmax(0,1fr));column-gap:1px;}
+.days-grid {row-gap:2px;}
+.day {width:100%;aspect-ratio:auto;min-height:46px;height:clamp(46px,8.9vw,65px);border-radius:12px;padding:3px 1px;}
+.day-num {font-size:1.04rem;line-height:1.15;}
+.day-sub {font-size:.75rem;line-height:1.15;margin-top:2px;}
+.day.other-month {opacity:.48;}
+.day.today {box-shadow:inset 0 0 0 1.5px var(--brand);background:var(--brand-soft);}
+.day.selected {background:var(--accent-btn)!important;}
+#calGrid .day.selected .day-num,#calGrid .day.selected .day-sub {color:white!important;}
+.day-badge {top:4px;right:5px;}
+.badge-dot {width:4px;height:4px;}
+.badge-star {font-size:10px;}
+.day-panel {padding:17px;}
+.day-heading {align-items:baseline;flex-wrap:wrap;}
+#recordStatus {background:var(--sys-gray);color:var(--sys-text-sec);padding:3px 9px;border-radius:20px;font-size:.78rem;font-weight:650;}
+#recordStatus.recorded {background:var(--brand-soft);color:var(--brand);}
+.day-panel .action-row {margin:15px 0;gap:8px;}
+.btn-primary,.auth-btn {background:var(--accent-btn);color:white;}
+.day-panel .action-row button {font-size:.91rem;line-height:1.35;min-height:46px;padding:9px 6px;gap:5px;border-radius:11px;}
+.btn-secondary {background:var(--brand-soft);border:1px solid transparent;}
+#detailArea {border-top:1px solid var(--sys-border);padding-top:14px;}
+.day-empty {font-size:.87rem;color:var(--sys-text-sec);line-height:1.65;}
+.detail-header {gap:8px;flex-wrap:wrap;margin-bottom:8px;}
+.detail-caption,.detail-label {color:var(--sys-text-sec);font-size:.89rem;}
+.detail-income {font-size:1.45rem;overflow-wrap:anywhere;max-width:100%;}
+.detail-row {gap:12px;padding:11px 0;font-size:.94rem;}
+.detail-row:last-child {padding-bottom:0;}
+.detail-label {flex-shrink:0;}
+.detail-value {text-align:right;overflow-wrap:anywhere;min-width:0;white-space:pre-wrap;}
+.page-intro,.tool-welcome {margin:0 0 17px;padding:0;}
+.page-intro h1,.tool-welcome h1 {font-size:clamp(1.46rem,3vw,1.9rem);line-height:1.25;letter-spacing:-.02em;}
+.stats-intro {flex-wrap:wrap;}
+.period-switch {background:var(--sys-surface);border:1px solid var(--sys-border);border-radius:13px;}
+.period-switch span {font-size:.9rem;min-width:7em;text-align:center;font-weight:650;}
+.income-card,.stats-overview,.stats-chart-card {padding:18px;}
+#monthIncome {overflow-wrap:anywhere;}
+.stats-overview .stat-grid {margin:14px 0 0;gap:8px;}
+.stats-overview .stat-box {background:var(--sys-bg);border:0;border-radius:12px;padding:13px 10px;text-align:left;}
+.stat-box-lbl,.stats-chart-heading span,.hours-list-name {font-size:.83rem;}
+.stat-box-num {font-size:1.45rem;font-variant-numeric:tabular-nums;}
+.stats-overview .stat-timeoff-card {margin:9px 0 0;}
+.stats-chart-heading {gap:10px;flex-wrap:wrap;}
+.hours-list {grid-template-columns:repeat(2,minmax(0,1fr));margin:0;}
+.hours-list-row {background:var(--sys-bg);border:0;}
+.hours-list-pct,.hours-donut-label,.hours-list-hours span {font-size:.77rem;}
+.tool-home,.calc-detail {padding:0;}
+.tool-home .section-title,.settings-layout .section-title {margin:0 0 9px;}
+.tool-cards {gap:9px;margin-bottom:20px;}
+.tool-card {margin:0;padding:17px;min-height:75px;border-radius:var(--radius-m);}
+.tool-card-copy strong {font-size:1rem;}
+.tool-card-copy small,.tool-tip,.settings-action .d,.calc-data-note,.salary-result-intro p,.salary-settings-footnote {font-size:.86rem;}
+.tool-tip {margin:16px 0 0;}
+.calc-detail {width:100%;max-width:760px;margin-inline:auto;}
+.calc-detail-heading {background:var(--sys-bg);padding:1px 0 9px;gap:14px;}
+.calc-back {min-height:44px;}
+.calc-panel {padding:16px 0;}
+#taxOpening {padding:15px;margin-bottom:16px;}
+.salary-settings-trigger-copy small {font-size:.8rem;white-space:normal;}
+.settings-layout .settings-section {margin:0;}
+.settings-action,.settings-row {padding:14px 16px;min-height:56px;}
+.settings-action .t {font-size:.98rem;}
+.settings-action .d {margin-top:3px;}
+#profileName {overflow-wrap:anywhere;}
+#keepDeviceLogin {width:21px;height:21px;accent-color:var(--accent-btn);}
+.danger-section .settings-card {border-color:color-mix(in srgb,var(--sys-red) 35%,var(--sys-border));}
+.danger-section .icon-box {background:color-mix(in srgb,var(--sys-red) 12%,var(--sys-surface))!important;color:var(--sys-red);}
+.auth-page {align-items:flex-start;overflow:auto;padding:max(16px,var(--safe-top)) 16px max(16px,var(--safe-bottom));background:radial-gradient(ellipse at 12% 0,var(--brand-soft),transparent 53%),var(--sys-bg);}
+.auth-box {max-width:416px;padding:clamp(22px,5vw,36px);margin:auto;border:1px solid var(--sys-border);box-shadow:0 14px 55px rgba(16,53,40,.10);}
+.auth-heading {display:flex;align-items:center;gap:12px;margin-bottom:9px;}
+.auth-heading .brand-mark {width:43px;height:43px;}
+.auth-title,.auth-subtitle {text-align:left;}
+.auth-title {color:var(--sys-text);margin:0;line-height:1.25;}
+.auth-subtitle {font-size:1rem;}
+.auth-box .form-group label {margin-bottom:6px;}
+.auth-box .form-group input {font-size:1rem;background:var(--sys-bg);}
+.remember-option,#authSwitchLink {min-height:44px;}
+.modal-overlay {position:fixed;}
+.modal-content {max-width:560px;margin-inline:auto;overscroll-behavior:contain;padding:20px max(16px,var(--page-gutter)) calc(20px + var(--safe-bottom));}
+.modal-close,.hours-btn {width:44px;height:44px;flex:none;}
+.segmented-control button {min-height:44px;}
+.action-btns {gap:10px;}
+.btn-save,.calc-key.eq {background:var(--accent-btn);color:white;}
+#confirmDelete {color:white;background:#a63b36!important;}
+.input-wrap input {width:100%;min-width:0;}
+.form-group .input-wrap input {border:0;background:transparent;padding:0;border-radius:0;font-size:1rem;}
+.toast-wrap {top:calc(12px + var(--safe-top));padding-inline:12px;}
+@media (hover:hover) {
+  .tab-item:hover,.month-btn:hover,#goToday:hover,.day:not(.selected):not(:disabled):hover {background:var(--brand-soft);color:var(--brand);}
+  .tool-card:hover,.btn-secondary:hover {border-color:var(--brand);}
+  .settings-action:hover {background:var(--sys-bg);}
+}
+@media (min-width:720px) {
+  .header-top {min-height:70px;gap:24px;}
+  .tab-bar {position:static;background:none;border:0;box-shadow:none;gap:4px;padding:0;margin-right:auto;backdrop-filter:none;}
+  .tab-item {min-width:74px;flex-direction:row;gap:7px;padding:7px 12px;min-height:44px;}
+  .tab-label {font-size:.91rem;}
+  .page-scroll {padding-top:25px;}
+  .page {padding-bottom:35px;}
+  .overview {margin-bottom:19px;}
+  .record-layout {grid-template-columns:minmax(0,1.55fr) minmax(260px,1fr);}
+  .calendar-panel,.day-panel {padding:18px;}
+  .day {height:clamp(48px,5vw,67px);}
+  .day-panel .action-row {flex-wrap:wrap;}
+  .stats-layout,.settings-layout,.tool-cards {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .stats-chart-card {grid-column:1/-1;}
+  .hours-dist {display:grid;grid-template-columns:180px minmax(180px,420px);justify-content:center;align-items:center;gap:30px;}
+  .tool-home>#fabCalc {width:calc(50% - 5px);}
+  .settings-layout {column-gap:20px;row-gap:22px;}
+  .modal-overlay {align-items:center;padding:20px;}
+  .modal-content {max-height:calc(100dvh - 40px);border-radius:20px;padding:24px;}
+}
+@media (max-width:359px) {
+  .day-panel {padding:13px;}
+  .h-stat {padding-left:7px;}
+  .month-btn {width:38px;}
+  .calendar-panel {padding-inline:3px;}
+  .h-val {font-size:1.14rem;}
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after {scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;}
+}
+.day[hidden] {display:none;}
+.day-panel .secondary-action {background:var(--brand-soft);color:var(--brand);}
+.day-panel .primary-action {background:var(--accent-btn);color:white;}
+@media (max-width:719px) and (max-height:700px) {
+  #pageRecord {padding-bottom:calc(150px + var(--safe-bottom));}
+  .day-panel .action-row {
+    position:fixed;z-index:19;bottom:calc(56px + var(--safe-bottom));inset-inline:0;
+    padding:8px var(--page-gutter);margin:0;background:var(--sys-surface);
+    border-top:1px solid var(--sys-border);box-shadow:0 -3px 10px rgba(25,50,38,.04);
+  }
+  .day-panel #detailArea {margin-top:12px;}
+}
+
 </style>
 </head>
 <body>
 
 <div class="auth-page" id="authPage" style="display:none;">
   <form class="auth-box" id="authForm" novalidate>
-    <h1 class="auth-title">工时记录</h1>
+    <div class="auth-heading"><span class="brand-mark" aria-hidden="true"><svg class="app-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg></span><h1 class="auth-title">工时记录</h1></div>
     <p class="auth-subtitle" id="authSubtitle">登录到您的账户</p>
     <div class="auth-msg" id="authMsg" role="status" aria-live="polite"></div>
     <div class="form-group">
@@ -470,91 +681,134 @@ body{background:var(--sys-bg);}
   <header class="header" id="appHeader">
     <div class="header-top">
       <div class="header-top-left">
-        <svg class="app-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+        <span class="brand-mark" aria-hidden="true"><svg class="app-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg></span>
         <span class="app-name">工时记录</span>
       </div>
+      <nav class="tab-bar" aria-label="主导航">
+        <button type="button" aria-current="page" class="tab-item active" data-page="pageRecord">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+          <span class="tab-label">记录</span>
+        </button>
+        <button type="button" class="tab-item" data-page="pageStats">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+          <span class="tab-label">统计</span>
+        </button>
+        <button type="button" class="tab-item" data-page="pageCalculator">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect><line x1="8" y1="6" x2="16" y2="6"></line><line x1="16" y1="14" x2="16.01" y2="14"></line><line x1="12" y1="14" x2="12.01" y2="14"></line><line x1="8" y1="14" x2="8.01" y2="14"></line><line x1="16" y1="18" x2="16.01" y2="18"></line><line x1="12" y1="18" x2="12.01" y2="18"></line><line x1="8" y1="18" x2="8.01" y2="18"></line></svg>
+          <span class="tab-label">工具</span>
+        </button>
+        <button type="button" class="tab-item" data-page="pageSettings">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+          <span class="tab-label">我的</span>
+        </button>
+      </nav>
       <button type="button" class="sync-pill" id="syncPill" aria-label="同步状态，点击立即同步">
         <span class="sync-dot synced" id="syncDot"></span>
         <span id="syncText" aria-live="polite">等待读取</span>
       </button>
     </div>
-    <div class="header-stats" id="headerStats">
-      <div class="h-stat"><div class="h-val" id="stDays">0天</div><div class="h-lbl">出勤</div></div>
-      <div class="h-stat"><div class="h-val" id="stHours">0h</div><div class="h-lbl">工时</div></div>
-      <div class="h-stat"><div class="h-val" id="stMoney" style="color:var(--brand)">¥0</div><div class="h-lbl">预估收入</div></div>
-    </div>
+
   </header>
 
-  <div class="page-scroll" id="mainScroll">
+  <main class="page-scroll" id="mainScroll">
     <!-- 记录页 -->
     <div class="page active" id="pageRecord">
-      <div class="month-nav">
-        <button class="month-btn" aria-label="上个月" id="prevMonth">◀</button>
-        <div class="month-center"><div class="month-title" aria-live="polite" id="headerMonth"></div><button id="goToday" type="button" hidden>回到今天</button></div>
-        <button class="month-btn" aria-label="下个月" id="nextMonth">▶</button>
+      <section class="overview" aria-label="所选月份汇总">
+        <div class="overview-heading"><h1>工时概览</h1><span id="overviewPeriod"></span></div>
+        <div class="header-stats" id="headerStats">
+          <div class="h-stat"><div class="h-val" id="stDays">0天</div><div class="h-lbl">出勤天数</div></div>
+          <div class="h-stat"><div class="h-val" id="stHours">0h</div><div class="h-lbl">累计工时</div></div>
+          <div class="h-stat"><div class="h-val" id="stMoney">¥0</div><div class="h-lbl">预估收入</div></div>
+        </div>
+      </section>
+      <div class="record-layout">
+        <section class="card calendar-panel" aria-labelledby="headerMonth">
+          <div class="month-nav">
+            <h2 class="month-title" aria-live="polite" id="headerMonth"></h2>
+            <div class="month-controls">
+              <button id="goToday" type="button" hidden>回到今天</button>
+              <button class="month-btn" aria-label="上个月" id="prevMonth"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button>
+              <button class="month-btn" aria-label="下个月" id="nextMonth"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+            </div>
+          </div>
+          <div id="calendarCard">
+            <div class="weekdays"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+            <div class="days-grid" id="calGrid" role="group" aria-labelledby="headerMonth"></div>
+          </div>
+        </section>
+        <section class="card day-panel" aria-labelledby="selectedDayHeading">
+          <div class="day-heading"><h2 id="selectedDayHeading"></h2><span id="recordStatus"></span></div>
+          <div class="action-row">
+            <button class="btn-primary" id="quickPunchBtn">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+              <span id="quickPunchLabel">今天打卡</span>
+            </button>
+            <button class="btn-secondary" id="addRecordBtn">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+              <span id="customRecordLabel">自定义工时</span>
+            </button>
+          </div>
+
+          <div id="detailArea"></div>
+        </section>
       </div>
-      <div class="card" id="calendarCard" style="padding:16px 8px;">
-        <div class="weekdays"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
-        <div class="days-grid" id="calGrid" role="grid"></div>
-      </div>
-      <div class="action-row">
-        <button class="btn-primary" id="quickPunchBtn">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
-          <span id="quickPunchLabel">今天打卡</span>
-        </button>
-        <button class="btn-secondary" id="addRecordBtn">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
-          自定义
-        </button>
-      </div>
-      <div class="card" id="detailArea" style="padding:20px;"></div>
     </div>
 
     <!-- 统计页 -->
     <div class="page" id="pageStats">
-      <div class="card" style="margin-top:16px;">
-        <div class="stat-box-lbl">本月预估收入</div>
-        <div style="font-size:32px;font-weight:800;color:var(--brand);margin-top:8px;" id="monthIncome">¥0</div>
-        <div style="font-size:13px;color:var(--sys-text-sec);margin-top:8px;">平均日薪 <span id="avgDailyIncome">¥0</span> · 最高日收入 <span id="maxDailyIncome">¥0</span></div>
-        
-        <div style="margin-top:16px;" id="goalProgressWrap">
-          <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:600;color:var(--sys-text-sec);margin-bottom:6px;">
-            <span>工时目标进度</span>
-            <span id="goalProgressText">0 / 0 h</span>
-          </div>
-          <div style="height:6px;background:var(--sys-gray);border-radius:100px;overflow:hidden;">
-            <div id="goalProgressFill" style="height:100%;background:var(--brand);border-radius:100px;transition:width 0.3s;width:0%;"></div>
-          </div>
-          <div id="goalInputGroup" style="margin-top:12px;">
-            <div class="input-wrap"><input type="number" id="goalInput" min="0" max="1000" placeholder="设置月度工时目标"><span class="suffix">h</span></div>
-          </div>
+      <div class="page-intro stats-intro">
+        <h1>工时统计</h1>
+        <div class="month-controls period-switch">
+          <button type="button" class="month-btn" id="prevStatsMonth" aria-label="统计上个月"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button>
+          <span id="statsPeriod" aria-live="polite"></span>
+          <button type="button" class="month-btn" id="nextStatsMonth" aria-label="统计下个月"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
         </div>
       </div>
-      <div class="stats-section-title">工时概览</div>
-      <div class="stat-grid">
-        <div class="stat-box"><div class="stat-box-num" id="boxDays">0</div><div class="stat-box-lbl">出勤天数</div></div>
-        <div class="stat-box"><div class="stat-box-num" id="boxHours">0</div><div class="stat-box-lbl">总工时</div></div>
-        <div class="stat-box"><div class="stat-box-num" id="boxNormal">0</div><div class="stat-box-lbl">正班工时</div></div>
-        <div class="stat-box"><div class="stat-box-num" id="boxOt">0</div><div class="stat-box-lbl">加班工时</div></div>
-      </div>
-      <div class="stats-section-title">调休情况</div>
-      <div class="stat-box stat-timeoff-card" id="timeoffBox"><div class="stat-box-num" id="boxTimeoff" style="color:var(--sys-blue)">0.0</div><div class="stat-box-lbl">调休余额（累计）</div></div>
-      <div class="card stats-chart-card">
-        <div class="stats-chart-heading"><h2>工时结构</h2><span>正班与加班占比</span></div>
-        <div id="hoursPie"></div>
+      <div class="stats-layout">
+        <div class="card income-card">
+          <div class="stat-box-lbl">月度预估收入</div>
+          <div style="font-size:32px;font-weight:800;color:var(--brand);margin-top:8px;" id="monthIncome">¥0</div>
+          <div style="font-size:13px;color:var(--sys-text-sec);margin-top:8px;">平均日薪 <span id="avgDailyIncome">¥0</span> · 最高日收入 <span id="maxDailyIncome">¥0</span></div>
+
+          <div style="margin-top:16px;" id="goalProgressWrap">
+            <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:600;color:var(--sys-text-sec);margin-bottom:6px;">
+              <span>工时目标进度</span>
+              <span id="goalProgressText">0 / 0 h</span>
+            </div>
+            <div style="height:6px;background:var(--sys-gray);border-radius:100px;overflow:hidden;">
+              <div id="goalProgressFill" style="height:100%;background:var(--brand);border-radius:100px;transition:width 0.3s;width:0%;"></div>
+            </div>
+            <div id="goalInputGroup" style="margin-top:12px;">
+              <div class="input-wrap"><input aria-label="月度工时目标（小时）" type="number" id="goalInput" min="0" max="1000" placeholder="设置月度工时目标"><span class="suffix">h</span></div>
+            </div>
+          </div>
+        </div>
+        <section class="stats-overview">
+          <h2 class="section-title">出勤与工时</h2>
+          <div class="stat-grid">
+            <div class="stat-box"><div class="stat-box-num" id="boxDays">0</div><div class="stat-box-lbl">出勤天数</div></div>
+            <div class="stat-box"><div class="stat-box-num" id="boxHours">0</div><div class="stat-box-lbl">总工时</div></div>
+            <div class="stat-box"><div class="stat-box-num" id="boxNormal">0</div><div class="stat-box-lbl">正班工时</div></div>
+            <div class="stat-box"><div class="stat-box-num" id="boxOt">0</div><div class="stat-box-lbl">加班工时</div></div>
+          </div>
+
+          <div class="stat-box stat-timeoff-card" id="timeoffBox"><div class="stat-box-num" id="boxTimeoff" style="color:var(--sys-blue)">0.0</div><div class="stat-box-lbl">调休余额（累计）</div></div>
+        </section>
+        <div class="card stats-chart-card">
+          <div class="stats-chart-heading"><h2>工时结构</h2><span>正班与加班占比</span></div>
+          <div id="hoursPie"></div>
+        </div>
       </div>
     </div>
-
     <!-- 工具中心：入口与具体计算分层，保留原计算表单 ID -->
     <div class="page" id="pageCalculator">
       <section class="tool-home" id="toolHome">
         <div class="tool-welcome">
-          <div class="tool-eyebrow">WORK & INCOME TOOLS</div>
           <h1>工具中心</h1>
-          <p>把常用计算集中在这里，选择要处理的事项即可。</p>
         </div>
 
-        <div class="tool-section-heading">薪资与税务</div>
+        <h2 class="section-title">薪资与税务</h2>
+        <div class="tool-cards">
         <button class="tool-card tool-card-primary" type="button" data-open-tool="salary">
           <span class="tool-icon tool-icon-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="5" width="18.4" height="14" rx="2.5"/><path d="M3 9h18M7 15h3"/><path d="M16.5 12.5v4m-2-2h4"/></svg></span>
           <span class="tool-card-copy"><strong>薪资测算</strong><small>小时工、月薪制、日薪与月薪换算</small></span>
@@ -566,7 +820,7 @@ body{background:var(--sys-bg);}
           <span class="tool-card-arrow">›</span>
         </button>
 
-        <div class="tool-section-heading tool-section-spaced">日常计算</div>
+        </div><h2 class="section-title">日常计算</h2>
         <button class="tool-card" type="button" id="fabCalc">
           <span class="tool-icon tool-icon-orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2.5"/><path d="M8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 18h.01M12 18h.01M16 18h.01"/></svg></span>
           <span class="tool-card-copy"><strong>普通计算器</strong><small>快速进行加减乘除等日常运算</small></span>
@@ -642,7 +896,6 @@ body{background:var(--sys-bg);}
 
         <div class="calc-panel" id="calcSalary">
           <div class="salary-result-intro">
-            <div class="salary-result-kicker">SALARY ESTIMATE</div>
             <h2>薪资测算结果</h2>
             <p>按当前薪资参数估算。修改费率后，历史月份的预估收入也会重新计算。</p>
           </div>
@@ -703,98 +956,86 @@ body{background:var(--sys-bg);}
 
     <!-- 设置与我的页 -->
     <div class="page" id="pageSettings">
-      <div class="settings-section" style="margin-top:16px;">
-        <div class="settings-title">账号</div>
-        <div class="settings-card">
-          <div class="account-hero">
-            <div class="avatar" id="profileAvatar">·</div>
-            <div style="min-width:0;">
-              <div class="account-name" id="profileName">-</div>
-              <div class="account-chips">
-                <span class="chip brand" id="profileMode">-</span>
-                <span class="chip"><i class="dot" id="profileDot"></i><span id="profileSync">-</span></span>
+      <div class="page-intro"><h1>我的设置</h1></div>
+      <div class="settings-layout">
+        <div class="settings-section">
+          <h2 class="section-title">账号</h2>
+          <div class="settings-card">
+            <div class="account-hero">
+              <div class="avatar" id="profileAvatar">·</div>
+              <div style="min-width:0;">
+                <div class="account-name" id="profileName">-</div>
+                <div class="account-chips">
+                  <span class="chip brand" id="profileMode">-</span>
+                  <span class="chip"><i class="dot" id="profileDot"></i><span id="profileSync">-</span></span>
+                </div>
               </div>
             </div>
+            <button class="settings-action" id="openPasswordBtn" type="button">
+              <div class="icon-box" style="background:var(--sys-blue);">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+              </div>
+              <div style="flex:1;">
+                <div class="t">修改密码</div>
+                <div class="d">修改后需要重新登录</div>
+              </div>
+              <span style="color:var(--sys-text-sec);font-size:18px;">›</span>
+            </button>
           </div>
-          <button class="settings-action" id="openPasswordBtn" type="button">
-            <div class="icon-box" style="background:var(--sys-blue);">
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-            </div>
-            <div style="flex:1;">
-              <div class="t">修改密码</div>
-              <div class="d">修改后需要重新登录</div>
-            </div>
-            <span style="color:var(--sys-text-sec);font-size:18px;">›</span>
-          </button>
         </div>
-      </div>
 
-      <div class="settings-section">
-        <div class="settings-card"><label class="settings-row" for="keepDeviceLogin"><span>在此私人设备保持登录</span><input id="keepDeviceLogin" type="checkbox"></label></div>
-      </div>
-      <div class="settings-section">
-        <div class="settings-title">数据管理</div>
-        <div class="settings-card">
-          <button class="settings-action" id="openExportBtn" type="button">
-            <div class="icon-box" style="background:var(--sys-blue);">
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-            </div>
-            <div style="flex:1;"><div class="t">导出数据</div><div class="d">备份为 JSON 或 CSV 格式</div></div>
-          </button>
-          <button class="settings-action" id="openImportBtn" type="button">
-            <div class="icon-box" style="background:var(--sys-orange);">
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-            </div>
-            <div style="flex:1;"><div class="t">导入数据</div><div class="d">从 JSON 备份文件恢复</div></div>
-          </button>
-          <button class="settings-action danger" id="clearAllBtn" type="button">
-            <div class="icon-box" style="background:var(--sys-red);">
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-            </div>
-            <div style="flex:1;"><div class="t">清空数据</div><div class="d">删除记录并重置薪资参数</div></div>
-          </button>
-        </div>
-      </div>
-
-      <div class="settings-section">
-        <div class="settings-title">账号操作</div>
-        <div class="settings-card">
-          <button class="settings-action danger" id="deleteAccountBtn" type="button">
-            <div class="icon-box" style="background:var(--sys-red);">
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-            </div>
-            <div style="flex:1;"><div class="t">注销账号</div><div class="d">验证当前密码后删除账号及工时</div></div>
-          </button>
-          <button class="settings-action danger" id="logoutBtn" type="button">
-            <div class="icon-box" style="background:var(--sys-gray);color:var(--sys-text-sec);">
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
-            </div>
-            <div style="flex:1;"><div class="t" style="color:var(--sys-text);">退出登录</div><div class="d">保留云端数据</div></div>
-          </button>
-        </div>
+        <section class="settings-section">
+          <h2 class="section-title">登录与设备</h2>
+          <div class="settings-card">
+            <label class="settings-row" for="keepDeviceLogin"><span>在此私人设备保持登录</span><input id="keepDeviceLogin" type="checkbox"></label>
+            <button class="settings-action" id="logoutBtn" type="button">
+              <div class="icon-box" style="background:var(--sys-gray);color:var(--sys-text-sec);">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+              </div>
+              <div style="flex:1;"><div class="t" style="color:var(--sys-text);">退出登录</div><div class="d">保留云端数据</div></div>
+            </button>
+          </div>
+        </section>
+        <section class="settings-section">
+          <h2 class="section-title">数据备份</h2>
+          <div class="settings-card">
+            <button class="settings-action" id="openExportBtn" type="button">
+              <div class="icon-box" style="background:var(--sys-blue);">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+              </div>
+              <div style="flex:1;"><div class="t">导出数据</div><div class="d">备份为 JSON 或 CSV 格式</div></div>
+            </button>
+            <button class="settings-action" id="openImportBtn" type="button">
+              <div class="icon-box" style="background:var(--sys-orange);">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+              </div>
+              <div style="flex:1;"><div class="t">导入数据</div><div class="d">从 JSON 备份文件恢复</div></div>
+            </button>
+          </div>
+        </section>
+        <section class="settings-section danger-section">
+          <h2 class="section-title">清空与注销</h2>
+          <div class="settings-card">
+            <button class="settings-action danger" id="clearAllBtn" type="button">
+              <div class="icon-box" style="background:var(--sys-red);">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+              </div>
+              <div style="flex:1;"><div class="t">清空数据</div><div class="d">删除记录并重置薪资参数</div></div>
+            </button>
+            <button class="settings-action danger" id="deleteAccountBtn" type="button">
+              <div class="icon-box" style="background:var(--sys-red);">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+              </div>
+              <div style="flex:1;"><div class="t">注销账号</div><div class="d">验证当前密码后删除账号及工时</div></div>
+            </button>
+          </div>
+        </section>
       </div>
     </div><!-- ✅ 正确闭合设置页 -->
-  </div><!-- ✅ 正确闭合 page-scroll 滚动容器 -->
+  </main>
 
 
-  <div class="tab-bar">
-    <button type="button" class="tab-item active" data-page="pageRecord">
-      <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-      <span class="tab-label">记录</span>
-    </button>
-    <button type="button" class="tab-item" data-page="pageStats">
-      <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
-      <span class="tab-label">统计</span>
-    </button>
-    <button type="button" class="tab-item" data-page="pageCalculator">
-      <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect><line x1="8" y1="6" x2="16" y2="6"></line><line x1="16" y1="14" x2="16.01" y2="14"></line><line x1="12" y1="14" x2="12.01" y2="14"></line><line x1="8" y1="14" x2="8.01" y2="14"></line><line x1="16" y1="18" x2="16.01" y2="18"></line><line x1="12" y1="18" x2="12.01" y2="18"></line><line x1="8" y1="18" x2="8.01" y2="18"></line></svg>
-      <span class="tab-label">工具</span>
-    </button>
-    <button type="button" class="tab-item" data-page="pageSettings">
-      <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-      <span class="tab-label">我的</span>
-    </button>
-  </div>
+
 </div> <!-- ✅ 这是 #app 的结束标签 -->
 
 <!-- 以下是各种弹窗（必须放在 #app 外面） -->
@@ -978,7 +1219,7 @@ body{background:var(--sys-bg);}
 <script>
 (function(){
 "use strict";
-const APP_VERSION = 'V6.4.4';
+const APP_VERSION = 'V6.4.5';
 // 暴露版本号，便于在控制台确认线上构建（window.__APP_VERSION__）
 try { window.__APP_VERSION__ = APP_VERSION; } catch (e) {}
 const SCHEMA_VERSION = 4;
@@ -1862,9 +2103,9 @@ function ensureCalCells(grid) {
   calCells = [];
   calSig = [];
   for (var i = 0; i < CAL_CELLS; i++) {
-    var cell = document.createElement('button');cell.type='button';
+    var cell = document.createElement('button');
     cell.className = 'day';
-    cell.setAttribute('role', 'gridcell');
+    cell.type = 'button';
     var numEl = document.createElement('span');
     numEl.className = 'day-num';
     var subEl = document.createElement('span');
@@ -1935,8 +2176,10 @@ function renderCalendar(s, todayKey) {
   var y = currentDate.getFullYear();
   var m = currentDate.getMonth();
   var lead = (new Date(y, m, 1).getDay() + 6) % 7;
+  const visibleDays = Math.ceil((lead + new Date(y, m + 1, 0).getDate()) / 7) * 7;
   for (var i = 0; i < CAL_CELLS; i++) {
     var cell = cells[i];
+    if (cell.hidden !== (i >= visibleDays)) cell.hidden = i >= visibleDays;
     var d = new Date(y, m, i - lead + 1);
     var key = formatDateKey(d);
     var isMuted = d.getMonth() !== m;
@@ -1980,7 +2223,8 @@ function renderCalendar(s, todayKey) {
     badgeEl.style.display = badgeState ? '' : 'none';
     if (cell.dataset) cell.dataset.key = isMuted ? '' : key;
     cell.disabled=isMuted;cell.tabIndex=key===selectedDate?0:-1; cell.setAttribute('aria-label',key+' '+sub);
-    cell.setAttribute('aria-selected', key === selectedDate ? 'true' : 'false');
+    cell.setAttribute('aria-pressed', key === selectedDate ? 'true' : 'false');
+    cell.setAttribute('aria-current', key === todayKey ? 'date' : 'false');
   }
 }
 
@@ -1993,15 +2237,28 @@ function renderAll() {
   byId('stMoney').textContent = fmt.compact(sum.totalIncome);
   byId('headerMonth').textContent = `${currentDate.getFullYear()}年 ${currentDate.getMonth()+1}月`;
   
+  const period = byId('headerMonth').textContent;
+  byId('overviewPeriod').textContent = period;
+  byId('statsPeriod').textContent = period;
+  const weekday = '日一二三四五六'[parseDateKey(selectedDate).getDay()];
+  byId('selectedDayHeading').textContent = Number(selectedDate.slice(5,7)) + '月' + Number(selectedDate.slice(8)) + '日 · 周' + weekday;
   const today = formatDateKey(new Date());
   byId('goToday').hidden = selectedDate === today;
-  byId('quickPunchLabel').textContent = selectedDate === today ? '今天打卡' : selectedDate.slice(5) + ' 打卡';
   renderCalendar(s, today);
   
   const detail = byId('detailArea');
   const rawSelectedRec = s.records[selectedDate];
   const selectedRec = (rawSelectedRec && (num(rawSelectedRec.normal) > 0 || num(rawSelectedRec.ot) > 0 || rawSelectedRec.leave !== 'none' || rawSelectedRec.note)) ? rawSelectedRec : null;
   
+  byId('quickPunchLabel').textContent = selectedRec ? '重新打卡' : (selectedDate === today ? '今天打卡' : selectedDate.slice(5) + ' 打卡');
+  byId('quickPunchBtn').classList.toggle('secondary-action', !!selectedRec);
+  byId('addRecordBtn').classList.toggle('primary-action', !!selectedRec);
+  byId('recordStatus').textContent = selectedRec ? '已记录' : '未记录';
+  byId('recordStatus').classList.toggle('recorded', !!selectedRec);
+  byId('customRecordLabel').textContent = selectedRec ? '编辑工时' : '自定义工时';
+  const targetDay = Number(selectedDate.slice(5,7)) + '月' + Number(selectedDate.slice(8)) + '日';
+  byId('addRecordBtn').setAttribute('aria-label', byId('customRecordLabel').textContent + '，' + targetDay);
+  byId('quickPunchBtn').setAttribute('aria-label', byId('quickPunchLabel').textContent + '，' + targetDay);
   if (selectedRec) {
     const d = parseDateKey(selectedDate);
     // 月薪制「固定整月发放」下，正班工时本身不产生单独收入（整月底薪覆盖），
@@ -2013,7 +2270,7 @@ function renderAll() {
     const income = createIncomeEngine(s.settings).of(selectedRec, d) + detailFixedShare;
     detail.innerHTML = `
       <div class="detail-header">
-        <div><div class="detail-date">${selectedDate.slice(5)} ${['日','一','二','三','四','五','六'][d.getDay()]}</div>
+        <div><div class="detail-caption">当日预估收入</div>
         <div style="margin-top:8px;">
           <span class="badge green">${selectedRec.compensation==='timeoff'?'调休':'计薪'}</span>
           <span class="badge">${TYPE_NAMES[selectedRec.type] || '正班'}</span>
@@ -2032,7 +2289,7 @@ function renderAll() {
       <div class="detail-row"><span class="detail-label">备注</span><span class="detail-value" style="color:var(--sys-text-sec)">${escapeHtml(selectedRec.note) || '无'}</span></div>
     `;
   } else {
-    detail.innerHTML = `<div style="text-align:center;padding:20px;color:var(--sys-text-sec)">这一天还没有记录</div>`;
+    detail.innerHTML = `<p class="day-empty">快捷打卡记 8 小时；其他时长、加班或请假可选「自定义工时」。</p>`;
   }
 
   applyGoalVisibility(sum);
@@ -2056,7 +2313,7 @@ function renderAll() {
       byId('hoursPie').innerHTML = `
         <div class="hours-dist">
           <div class="hours-donut" style="background:conic-gradient(var(--brand) 0% ${p1}%, var(--sys-orange) ${p1}% 100%);">
-            <div class="hours-donut-center"><div class="hours-donut-total">${round1(sum.totalHours)}</div><div class="hours-donut-label">HOURS</div></div>
+            <div class="hours-donut-center"><div class="hours-donut-total">${round1(sum.totalHours)}</div><div class="hours-donut-label">小时</div></div>
           </div>
           <div class="hours-list">
             <div class="hours-list-row">
@@ -2080,10 +2337,13 @@ function renderAll() {
 document.querySelectorAll('.tab-item').forEach(el => {
   el.onclick = () => {
     document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
-    document.querySelectorAll('.tab-item').forEach(i => i.classList.remove('active'));
+    document.querySelectorAll('.tab-item').forEach(i => {
+      i.classList.remove('active');
+      i.removeAttribute('aria-current');
+    });
     byId(el.dataset.page).classList.add('active');
     el.classList.add('active');
-    byId('appHeader').classList.toggle('collapsed', el.dataset.page !== 'pageRecord' && el.dataset.page !== 'pageStats');
+    el.setAttribute('aria-current', 'page');
     if (el.dataset.page === 'pageCalculator') {
       byId('toolHome').classList.remove('hidden');
       byId('calcDetail').classList.add('hidden');
@@ -2133,6 +2393,8 @@ function shiftMonth(delta) {
   }
   fillTaxIncomeIfEmpty(renderAll()); calcTax();
 }
+byId('prevStatsMonth').onclick = () => shiftMonth(-1);
+byId('nextStatsMonth').onclick = () => shiftMonth(1);
 byId('prevMonth').onclick = () => shiftMonth(-1);
 byId('nextMonth').onclick = () => shiftMonth(1);
 byId('goToday').onclick = () => {
@@ -2255,7 +2517,7 @@ byId('quickPunchBtn').onclick = () => {
   if (hasContent) {
     const desc = prev.leave !== 'none' ? (LEAVE_NAMES[prev.leave] || '请假')
       : `${round1(num(prev.normal) + num(prev.ot))}h${(prev.note || '').trim() ? ' + 备注' : ''}`;
-    if (!confirm(`${selectedDate} 已有记录（${desc}），一键打卡会覆盖它。\n如只想调整工时，请用「自定义」。继续覆盖？`)) return;
+    if (!confirm(`${selectedDate} 已有记录（${desc}），一键打卡会覆盖它。\n如需调整工时，请用「编辑工时」。继续覆盖？`)) return;
   }
   const autoType = getAutoType(selectedDate);
   const isRest = autoType === 'weekend' || autoType === 'holiday';
