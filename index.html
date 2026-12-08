@@ -6,9 +6,10 @@
 <meta name="theme-color" content="#f4f7f6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#101b19" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
-<meta name="app-version" content="V6.4.5">
+<meta name="app-version" content="V6.4.6">
+<link rel="preconnect" href="https://api.leoani.dpdns.org" crossorigin>
 <meta name="api-base" content="https://api.leoani.dpdns.org/">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-0g6Q2UBsYwlBhSw7gJIGInZYC6koMHtj+wGsNgx2wFk='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-FZAd2PyDQuRFwFVL/Lk5Umwn9GY8gHl4W5B1e/0vW/U='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>工时记录助手</title>
 <style>
 :root{
@@ -1219,7 +1220,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 <script>
 (function(){
 "use strict";
-const APP_VERSION = 'V6.4.5';
+const APP_VERSION = 'V6.4.6';
 // 暴露版本号，便于在控制台确认线上构建（window.__APP_VERSION__）
 try { window.__APP_VERSION__ = APP_VERSION; } catch (e) {}
 const SCHEMA_VERSION = 4;
@@ -1705,6 +1706,10 @@ function moveAccountCache(remember, legacyEligible) {
   }
   for (const {key,value} of staged) if (src.getItem(key)===value) src.removeItem(key);
 }
+let monthSummaryCache = null;
+let paintedSummary = null;
+let paintedToday = null;
+
 const Store={
   base:null,state:defaultUserData(),syncStatus:'idle',inflight:null,paused:false,cacheOK:true,
   previous:null, entries:new Map(), volatile:new Map(),
@@ -1713,6 +1718,7 @@ const Store={
   get cacheKey(){return 'wc64_cache_'+Session.accountId;},
   get journalPrefix(){return this.cacheKey+'_op_';},
   reset(){
+    monthSummaryCache = paintedSummary = null;
     this.previous=null;this.entries.clear();this.volatile.clear();
     clearTimeout(this.saveTimer);this.cancelRetry();
     this.state=defaultUserData();this.base=null;this.inflight=null;this.paused=false;
@@ -1823,6 +1829,7 @@ const Store={
     this.persist();renderAll();syncSettingsUI();
   },
   scheduleSave(){
+    monthSummaryCache = null; // In-place edits can change earnings or the cumulative time-off balance.
     if (!this.base || this.paused) return;
     this.syncStatus='pending';this.persist();clearTimeout(this.saveTimer);
     this.saveTimer=setTimeout(()=>this.flush(),500);updateSyncUI();
@@ -2132,8 +2139,7 @@ function ensureCalCells(grid) {
     if ((node.className || '').indexOf('other-month') !== -1) return;
     var key = node.dataset ? node.dataset.key : '';
     if (!key || key === selectedDate) return;
-    selectedDate = key;
-    renderAll();
+    selectCalendarDate(key);
   });
   grid.addEventListener('keydown',e=>{
     const offset={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[e.key];
@@ -2142,8 +2148,8 @@ function ensureCalCells(grid) {
     const d=parseDateKey(e.target.dataset.key); d.setDate(d.getDate()+offset);
     const key=formatDateKey(d);
     if (!isValidDateKey(key)) return;
-    selectedDate=key; currentDate=new Date(d.getFullYear(),d.getMonth(),1);
-    renderAll();calCells.find(cell=>cell.dataset.key===key)?.focus();
+    selectCalendarDate(key);
+    calCells.find(cell => cell.dataset.key === key)?.focus();
   });
   return calCells;
 }
@@ -2228,9 +2234,45 @@ function renderCalendar(s, todayKey) {
   }
 }
 
+function currentMonthSummary() {
+  const state = Store.state;
+  const year = currentDate.getFullYear();
+  const month = currentDate.getMonth();
+  if (!monthSummaryCache || monthSummaryCache.state !== state ||
+      monthSummaryCache.year !== year || monthSummaryCache.month !== month) {
+    monthSummaryCache = {state, year, month, sum:aggregateMonth(year,month,state.records,state.settings)};
+  }
+  return monthSummaryCache.sum;
+}
+
+function selectCalendarDate(key) {
+  const before = selectedDate;
+  selectedDate = key;
+  const date = parseDateKey(key);
+  currentDate = new Date(date.getFullYear(), date.getMonth(), 1);
+  const today = formatDateKey(new Date());
+  const sum = currentMonthSummary();
+  if (sum !== paintedSummary || today !== paintedToday) {
+    renderAll();
+    return;
+  }
+  // Only the two date buttons and the selected day's details can have changed.
+  for (const day of [before, key]) {
+    const index = calCells.findIndex(cell => cell.dataset.key === day);
+    if (index < 0) continue;
+    const cell = calCells[index];
+    const selected = day === key;
+    cell.classList.toggle('selected', selected);
+    cell.tabIndex = selected ? 0 : -1;
+    cell.setAttribute('aria-pressed', String(selected));
+    calSig[index] = null;
+  }
+  renderSelectedDay(sum, today);
+}
+
 function renderAll() {
   const s = Store.state;
-  const sum = aggregateMonth(currentDate.getFullYear(), currentDate.getMonth(), s.records, s.settings);
+  const sum = currentMonthSummary();
   
   byId('stDays').textContent = sum.totalDays + '天';
   byId('stHours').textContent = round1(sum.totalHours) + 'h';
@@ -2240,11 +2282,57 @@ function renderAll() {
   const period = byId('headerMonth').textContent;
   byId('overviewPeriod').textContent = period;
   byId('statsPeriod').textContent = period;
+  const today = formatDateKey(new Date());
+  renderCalendar(s,today);
+  paintedSummary = sum;
+  paintedToday = today;
+  renderSelectedDay(sum,today);
+  applyGoalVisibility(sum);
+
+  if (byId('pageStats').classList.contains('active')) {
+    byId('monthIncome').textContent = fmt.compact(sum.totalIncome);
+    byId('avgDailyIncome').textContent = fmt.compact(sum.totalIncome / (sum.totalDays||1));
+    byId('maxDailyIncome').textContent = fmt.compact(sum.maxDailyIncome || 0);
+    byId('boxDays').textContent = sum.totalDays;
+    byId('boxHours').textContent = round1(sum.totalHours);
+    byId('boxNormal').textContent = round1(sum.cat.normal);
+    byId('boxOt').textContent = round1(sum.cat.ot);
+    
+    const isSalaryMode = s.settings.mode === 'salary';
+    byId('timeoffBox').style.display = (isSalaryMode || sum.hasTimeoff) ? 'block' : 'none';
+    byId('boxTimeoff').textContent = round1(sum.timeoffBalance);
+    
+    const totH = sum.cat.normal + sum.cat.ot;
+    if (totH > 0) {
+      const p1 = (sum.cat.normal/totH)*100;
+      byId('hoursPie').innerHTML = `
+        <div class="hours-dist">
+          <div class="hours-donut" style="background:conic-gradient(var(--brand) 0% ${p1}%, var(--sys-orange) ${p1}% 100%);">
+            <div class="hours-donut-center"><div class="hours-donut-total">${round1(sum.totalHours)}</div><div class="hours-donut-label">小时</div></div>
+          </div>
+          <div class="hours-list">
+            <div class="hours-list-row">
+              <div class="hours-list-name"><div class="lg-dot" style="background:var(--brand)"></div>正班</div>
+              <div class="hours-list-hours">${round1(sum.cat.normal)}<span>H</span></div>
+              <div class="hours-list-pct">${p1.toFixed(1)}%</div>
+            </div>
+            <div class="hours-list-row">
+              <div class="hours-list-name"><div class="lg-dot" style="background:var(--sys-orange)"></div>加班</div>
+              <div class="hours-list-hours">${round1(sum.cat.ot)}<span>H</span></div>
+              <div class="hours-list-pct">${(100-p1).toFixed(1)}%</div>
+            </div>
+          </div>
+        </div>`;
+    } else byId('hoursPie').innerHTML = `<div style="text-align:center;padding:40px;color:var(--sys-text-sec)">暂无工时</div>`;
+  }
+  return sum;
+}
+
+function renderSelectedDay(sum, today) {
+  const s = Store.state;
   const weekday = '日一二三四五六'[parseDateKey(selectedDate).getDay()];
   byId('selectedDayHeading').textContent = Number(selectedDate.slice(5,7)) + '月' + Number(selectedDate.slice(8)) + '日 · 周' + weekday;
-  const today = formatDateKey(new Date());
   byId('goToday').hidden = selectedDate === today;
-  renderCalendar(s, today);
   
   const detail = byId('detailArea');
   const rawSelectedRec = s.records[selectedDate];
@@ -2291,46 +2379,6 @@ function renderAll() {
   } else {
     detail.innerHTML = `<p class="day-empty">快捷打卡记 8 小时；其他时长、加班或请假可选「自定义工时」。</p>`;
   }
-
-  applyGoalVisibility(sum);
-
-  if (byId('pageStats').classList.contains('active')) {
-    byId('monthIncome').textContent = fmt.compact(sum.totalIncome);
-    byId('avgDailyIncome').textContent = fmt.compact(sum.totalIncome / (sum.totalDays||1));
-    byId('maxDailyIncome').textContent = fmt.compact(sum.maxDailyIncome || 0);
-    byId('boxDays').textContent = sum.totalDays;
-    byId('boxHours').textContent = round1(sum.totalHours);
-    byId('boxNormal').textContent = round1(sum.cat.normal);
-    byId('boxOt').textContent = round1(sum.cat.ot);
-    
-    const isSalaryMode = s.settings.mode === 'salary';
-    byId('timeoffBox').style.display = (isSalaryMode || sum.hasTimeoff) ? 'block' : 'none';
-    byId('boxTimeoff').textContent = round1(sum.timeoffBalance);
-    
-    const totH = sum.cat.normal + sum.cat.ot;
-    if (totH > 0) {
-      const p1 = (sum.cat.normal/totH)*100;
-      byId('hoursPie').innerHTML = `
-        <div class="hours-dist">
-          <div class="hours-donut" style="background:conic-gradient(var(--brand) 0% ${p1}%, var(--sys-orange) ${p1}% 100%);">
-            <div class="hours-donut-center"><div class="hours-donut-total">${round1(sum.totalHours)}</div><div class="hours-donut-label">小时</div></div>
-          </div>
-          <div class="hours-list">
-            <div class="hours-list-row">
-              <div class="hours-list-name"><div class="lg-dot" style="background:var(--brand)"></div>正班</div>
-              <div class="hours-list-hours">${round1(sum.cat.normal)}<span>H</span></div>
-              <div class="hours-list-pct">${p1.toFixed(1)}%</div>
-            </div>
-            <div class="hours-list-row">
-              <div class="hours-list-name"><div class="lg-dot" style="background:var(--sys-orange)"></div>加班</div>
-              <div class="hours-list-hours">${round1(sum.cat.ot)}<span>H</span></div>
-              <div class="hours-list-pct">${(100-p1).toFixed(1)}%</div>
-            </div>
-          </div>
-        </div>`;
-    } else byId('hoursPie').innerHTML = `<div style="text-align:center;padding:40px;color:var(--sys-text-sec)">暂无工时</div>`;
-  }
-  return sum;
 }
 
 /* 页面导航：记录 / 统计 / 工具 / 我的 */
@@ -2349,7 +2397,7 @@ document.querySelectorAll('.tab-item').forEach(el => {
       byId('calcDetail').classList.add('hidden');
     }
     byId('mainScroll').scrollTop = 0;
-    renderAll();
+    if (el.dataset.page === 'pageRecord' || el.dataset.page === 'pageStats') renderAll();
   };
 });
 
@@ -3009,7 +3057,7 @@ byId('taxPeriod').addEventListener('change',e=>{
 });
 function fillTaxIncomeIfEmpty(summary) {
   const key=taxMonthKey(), month=currentDate.getMonth()+1, entry=Store.state.settings.taxHistory?.[key] || {};
-  const sum=summary || aggregateMonth(currentDate.getFullYear(),month-1,Store.state.records,Store.state.settings);
+  const sum=summary || currentMonthSummary();
   setIfIdle('taxPeriod',key);setIfIdle('taxIncome',entry.gross ?? Math.round(sum.totalIncome*100)/100);
   setIfIdle('taxPriorBase',entry.priorBase ?? (month===1 ? 0 : ''));
   setIfIdle('taxPriorPaid',entry.priorPaid ?? (month===1 ? 0 : ''));setIfIdle('taxMonths',entry.months ?? month);
@@ -3369,9 +3417,11 @@ byId('authSwitchLink').onclick = () => { isLoginMode = !isLoginMode; updateAuthU
 
 byId('authForm').onsubmit = async (e) => {
   e.preventDefault();
+  if (byId('authBtn').disabled) return;
   const u = byId('username').value.trim(), p = byId('password').value, c = byId('confirmPassword').value;
   if (!u || p.length < 6) { toast('用户名或密码格式错误'); return; }
   if (!isLoginMode && p !== c) { toast('两次密码不一致'); return; }
+  byId('authSwitchLink').disabled = true;
   byId('authBtn').disabled = true; byId('authBtn').innerHTML = '<span class="spinner"></span>处理中';
   try {
     if (isLoginMode) {
@@ -3403,7 +3453,7 @@ byId('authForm').onsubmit = async (e) => {
     }
   } catch (err) {
     byId('authMsg').textContent = err.message; byId('authMsg').className = 'auth-msg show error';
-  } finally { byId('authBtn').disabled = false; byId('authBtn').textContent = isLoginMode ? '登录' : '注册'; }
+  } finally { byId('authSwitchLink').disabled = false; byId('authBtn').disabled = false; byId('authBtn').textContent = isLoginMode ? '登录' : '注册'; }
 };
 
 byId('keepDeviceLogin').addEventListener('change',event=>{
@@ -3441,8 +3491,12 @@ function enterApp(preloaded) {
     Store.accept(preloaded,Store.base?changesBetween(Store.base,Store.state):{});
     Store.syncStatus=Store._cachePending?'pending':'synced';
     if (Store._cachePending) Store.flush();
-  } else Store.flush();
-  syncSettingsUI();renderAll();updateSyncUI();
+  } else {
+    Store.flush();
+    syncSettingsUI();
+    renderAll();
+  }
+  updateSyncUI();
 }
 function forceLogout(options={}) {
   if (options.discardCache && Session.accountId) {
