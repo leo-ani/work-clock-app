@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#f4f7f6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#101b19" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
-<meta name="app-version" content="V6.4.6">
+<meta name="app-version" content="V6.4.7">
 <link rel="preconnect" href="https://api.leoani.dpdns.org" crossorigin>
 <meta name="api-base" content="https://api.leoani.dpdns.org/">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-FZAd2PyDQuRFwFVL/Lk5Umwn9GY8gHl4W5B1e/0vW/U='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-kQJpxV3N4FUMYGBtH2X/zI7v3npbqf0mgmY/nBbtEM0='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>工时记录助手</title>
 <style>
 :root{
@@ -67,10 +67,9 @@ button{background:none;border:none;cursor:pointer;}
 }
 .sync-dot{width:7px;height:7px;border-radius:50%;background:var(--sys-text-sec);flex-shrink:0;transition:background .25s;}
 .sync-dot.synced{background:var(--brand-graphic);box-shadow:0 0 0 3px color-mix(in srgb, var(--brand-graphic) 22%, transparent);}
-.sync-dot.saving{background:var(--sys-blue);animation:pulse 1s infinite;}
+.sync-dot.saving{background:var(--sys-blue);}
 .sync-dot.pending{background:var(--sys-orange);}
 .sync-dot.error{background:var(--sys-red);box-shadow:0 0 0 3px color-mix(in srgb, var(--sys-red) 20%, transparent);}
-@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.4;}}
 .header-stats{display:flex;gap:12px;margin-top:16px;}
 .h-stat{flex:1;text-align:center;background:var(--sys-surface);padding:12px 8px;border-radius:var(--radius-m);box-shadow:0 1px 3px rgba(0,0,0,0.02);}
 .h-val{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;margin-bottom:2px;}
@@ -234,7 +233,7 @@ button{background:none;border:none;cursor:pointer;}
 .chip.brand{background:var(--brand-soft);color:var(--brand);}
 .chip .dot{width:6px;height:6px;border-radius:50%;background:var(--sys-text-sec);}
 .chip .dot.synced{background:var(--brand-graphic);}
-.chip .dot.saving{background:var(--sys-blue);animation:pulse 1s infinite;}
+.chip .dot.saving{background:var(--sys-blue);}
 .chip .dot.pending{background:var(--sys-orange);}
 .chip .dot.error{background:var(--sys-red);}
 
@@ -483,6 +482,14 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 .brand-mark .app-icon-svg {width:22px;height:22px;color:inherit;}
 .app-name {font-size:1.13rem;font-weight:740;letter-spacing:.01em;}
 .sync-pill {min-height:42px;max-width:48%;font-size:.83rem;font-weight:650;padding:5px 12px;}
+.sync-copy {display:grid;gap:2px;text-align:start;font-variant-numeric:tabular-nums;}
+.sync-track {height:3px;border-radius:2px;overflow:hidden;color:var(--sys-blue);background:color-mix(in srgb,currentColor 22%,transparent);}
+.sync-track > span {display:block;width:var(--sync-fill);height:100%;border-radius:inherit;background:currentColor;}
+.sync-track[data-mode="busy"] > span {width:40%;animation:sync-sweep 1.2s ease-in-out infinite alternate;}
+@keyframes sync-sweep {to {transform:translateX(150%);}}
+@media (prefers-reduced-motion:reduce) {
+  .sync-track[data-mode="busy"] > span {animation:none;transform:translateX(75%);}
+}
 .page-scroll {min-height:0;padding:18px var(--page-gutter) 0;scrollbar-width:thin;scroll-behavior:auto;}
 .page-scroll::-webkit-scrollbar {width:6px;}
 .page-scroll::-webkit-scrollbar-thumb {background:var(--sys-border);border-radius:6px;}
@@ -704,8 +711,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
         </button>
       </nav>
       <button type="button" class="sync-pill" id="syncPill" aria-label="同步状态，点击立即同步">
-        <span class="sync-dot synced" id="syncDot"></span>
-        <span id="syncText" aria-live="polite">等待读取</span>
+        <span class="sync-dot" id="syncDot"></span>
+        <span class="sync-copy"><span id="syncText" aria-live="polite" aria-atomic="true">等待读取</span>
+          <span class="sync-track" id="syncTrack" aria-hidden="true" hidden><span></span></span>
+        </span>
       </button>
     </div>
 
@@ -968,7 +977,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
                 <div class="account-name" id="profileName">-</div>
                 <div class="account-chips">
                   <span class="chip brand" id="profileMode">-</span>
-                  <span class="chip"><i class="dot" id="profileDot"></i><span id="profileSync">-</span></span>
+                  <span class="chip"><i class="dot" id="profileDot"></i><span class="sync-copy"><span id="profileSync">等待读取</span>
+                    <span class="sync-track" id="profileSyncTrack" aria-hidden="true" hidden><span></span></span>
+                  </span></span>
                 </div>
               </div>
             </div>
@@ -1220,7 +1231,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 <script>
 (function(){
 "use strict";
-const APP_VERSION = 'V6.4.6';
+const APP_VERSION = 'V6.4.7';
 // 暴露版本号，便于在控制台确认线上构建（window.__APP_VERSION__）
 try { window.__APP_VERSION__ = APP_VERSION; } catch (e) {}
 const SCHEMA_VERSION = 4;
@@ -1713,12 +1724,13 @@ let paintedToday = null;
 const Store={
   base:null,state:defaultUserData(),syncStatus:'idle',inflight:null,paused:false,cacheOK:true,
   previous:null, entries:new Map(), volatile:new Map(),
-  settingsDirty:false,_cachePending:false,retryAttempt:0,
+  settingsDirty:false,_cachePending:false,retryAttempt:0,confirmedBatches:0,remainingBatches:0,
   get deleted(){return this.state.deleted;},
   get cacheKey(){return 'wc64_cache_'+Session.accountId;},
   get journalPrefix(){return this.cacheKey+'_op_';},
   reset(){
     monthSummaryCache = paintedSummary = null;
+    this.confirmedBatches = this.remainingBatches = 0;
     this.previous=null;this.entries.clear();this.volatile.clear();
     clearTimeout(this.saveTimer);this.cancelRetry();
     this.state=defaultUserData();this.base=null;this.inflight=null;this.paused=false;
@@ -1811,6 +1823,7 @@ const Store={
   accept(raw,edits){
     if (!validSnapshot(raw) || raw.accountId!==Session.accountId) throw ApiError('服务器快照无效','BAD_RESPONSE',502);
     if (this.base && this.base.epoch!==raw.epoch) {
+      this.confirmedBatches = this.remainingBatches = 0;
       if (hasChanges(edits)) {
         const archived=safeJson(this.cacheKey+'_recovery');
         const recovery=archived ? applyChanges(archived,edits) : this.state;
@@ -1831,7 +1844,8 @@ const Store={
   scheduleSave(){
     monthSummaryCache = null; // In-place edits can change earnings or the cumulative time-off balance.
     if (!this.base || this.paused) return;
-    this.syncStatus='pending';this.persist();clearTimeout(this.saveTimer);
+    if (this.syncStatus !== 'saving') this.syncStatus='pending';
+    this.persist();clearTimeout(this.saveTimer);
     this.saveTimer=setTimeout(()=>this.flush(),500);updateSyncUI();
   },
   cancelRetry(){clearTimeout(this.retryTimer);this.retryTimer=null;this.retryAttempt=0;},
@@ -1850,13 +1864,16 @@ const Store={
     const task = locks ? locks.request(this.journalPrefix,run) : run();
     this.inflight=task;
     try {return await task;} finally {
-      if (this.inflight===task) this.inflight=null;
+      if (this.inflight===task) {
+        this.inflight=null;
+        if (this.syncStatus==='saving') this.syncStatus=this._cachePending?'pending':'idle';
+      }
       if (Session.generation===generation) updateSyncUI();
     }
   },
   async sync(generation){
     const current=()=>Session.generation===generation && !this.paused;
-    this.syncStatus='saving';updateSyncUI();
+    this.syncStatus='saving';
     try {
       // Reconcile shared work once we hold the account's sync lock.
       if (this.base) {
@@ -1873,15 +1890,26 @@ const Store={
       let read=!this.base || !hasChanges(changesBetween(this.base,this.state));
       for (let pass=0;pass<8 && current();pass++) {
         if (read) {
+          this.remainingBatches = 0;
+          updateSyncUI();
           const remote=await Api.getData(Session.username);
           if (!current()) return false;
           this.accept(remote,this.base ? changesBetween(this.base,this.state) : {});
           read=false;
         }
         const edits=changesBetween(this.base,this.state);
-        if (!hasChanges(edits)) {this.retire([...this.entries].filter(([,entry])=>entry.epoch===this.base.epoch).map(([key])=>key));this.cancelRetry();this.syncStatus='synced';this.persist();return true;}
-        const part={records:Object.fromEntries(Object.entries(edits.records).slice(0,64)),
-          deleted:Object.fromEntries(Object.entries(edits.deleted).slice(0,128)),prefs:edits.prefs};
+        if (!hasChanges(edits)) {
+          this.retire([...this.entries].filter(([,entry])=>entry.epoch===this.base.epoch).map(([key])=>key));
+          this.cancelRetry();
+          this.confirmedBatches = this.remainingBatches = 0;
+          this.syncStatus='synced';this.persist();return true;
+        }
+        const records = Object.entries(edits.records), deleted = Object.entries(edits.deleted);
+        const recordLimit = 64, deleteLimit = 128;
+        this.remainingBatches = Math.max(1, Math.ceil(records.length / recordLimit), Math.ceil(deleted.length / deleteLimit));
+        updateSyncUI();
+        const part={records:Object.fromEntries(records.slice(0,recordLimit)),
+          deleted:Object.fromEntries(deleted.slice(0,deleteLimit)),prefs:edits.prefs};
         const sent=applyChanges(this.base,part);
         const payload={records:part.records,deleted:part.deleted};
         if (part.prefs) Object.assign(payload,prefsOf(sent));
@@ -1895,6 +1923,7 @@ const Store={
           this.persist();
           this.accept(result.data,changesBetween(sent,this.state));
           this.retire(covered);
+          this.confirmedBatches++;
         } catch(e) {
           if (e.code!=='SYNC_CONFLICT') throw e;
           read=true;
@@ -2029,19 +2058,36 @@ function updateSyncUI() {
   for (const id of ['openImportBtn','openExportBtn','clearAllBtn']) byId(id).disabled=!Store.base;
   const dot = byId('syncDot'), txt = byId('syncText'), pill = byId('syncPill');
   const notStored = Store._cachePending && !Store.cacheOK;
-  const label = notStored ? '本机未保存' : { idle: '等待读取', synced: '已同步', saving: '同步中', pending: '待上传', error: Store._cachePending ? '待传·同步失败' : '同步失败' }[Store.syncStatus] || '已连接';
-  // 把内部状态映射成 CSS 类名：idle 等同于 synced，saving 对应 .saving
-  const uiState = notStored ? 'error' : Store.syncStatus === 'idle' ? 'synced' : Store.syncStatus;
+  const uiState = notStored ? 'error' : Store.syncStatus;
+  const active = uiState === 'saving';
+  const total = Store.confirmedBatches + Store.remainingBatches;
+  const counted = active && Store.remainingBatches > 0 && total > 1;
+  let label = {idle:'等待读取', synced:'已同步', pending:'待上传', error:Store._cachePending ? '待传·同步失败' : '同步失败'}[uiState];
+  if (notStored) label = '本机未保存';
+  if (active) {
+    label = Store.remainingBatches ? '正在上传' : '正在读取';
+    if (counted) label = '已传 ' + Store.confirmedBatches + '/' + total + ' 批';
+  }
+  for (const id of ['syncTrack','profileSyncTrack']) {
+    const track = byId(id);
+    track.hidden = !active;
+    if (!active) continue;
+    track.dataset.mode = counted ? 'counted' : 'busy';
+    track.style.setProperty('--sync-fill', counted ? (100 * Store.confirmedBatches / total) + '%' : '40%');
+  }
   if (dot && txt) {
     dot.className = 'sync-dot ' + uiState;
-    txt.textContent = label;
+    if (txt.textContent !== label) txt.textContent = label;
   }
-  if (pill) pill.className = 'sync-pill ' + uiState;
+  if (pill) {
+    pill.className = 'sync-pill ' + uiState;
+    pill.setAttribute('aria-label', active ? label : label + '，点击立即同步');
+  }
   // 设置页账号卡片的胶囊标签
   const profileSync = byId('profileSync');
   if (profileSync) profileSync.textContent = label;
   const profileDot = byId('profileDot');
-  if (profileDot) profileDot.className = 'dot ' + (Store.syncStatus === 'idle' ? 'synced' : Store.syncStatus);
+  if (profileDot) profileDot.className = 'dot ' + uiState;
 }
 
 /* UI 渲染 */
@@ -3525,7 +3571,10 @@ function forceLogout(options={}) {
 
 byId('syncPill').onclick = () => {
   if (Store.inflight) return;
-  Store.flush().then(() => { if (Store.syncStatus === 'synced') toast('同步完成'); else toast('同步失败'); });
+  Store.flush().then(() => {
+    if (Store.syncStatus === 'synced') toast('同步完成');
+    if (Store.syncStatus === 'pending') toast('还有待传内容，将继续同步');
+  });
 };
 
 // 页面被隐藏/关闭时，如果还有未上传的改动，尽力补传一次（浏览器可能中断，属于兜底）
