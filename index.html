@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f7f7ef">
 <meta name="color-scheme" content="light">
-<meta name="app-version" content="V6.4.11">
+<meta name="app-version" content="V6.4.12">
 <link rel="preconnect" href="https://api.leoani.dpdns.org" crossorigin>
 <meta name="api-base" content="https://api.leoani.dpdns.org/">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-XPnI9g81mXJBM8yFbssgLn+9U/NqG62VdOjJbBgMZbs='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-bc3pNLqK1McHUWLj0Vgw4ucPt8SoKQZU6+iTT9Z3IDw='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>工时记录助手</title>
 <style>
 :root{
@@ -1208,7 +1208,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 <script>
 (function(){
 "use strict";
-const APP_VERSION = 'V6.4.11';
+const APP_VERSION = 'V6.4.12';
 // 暴露版本号，便于在控制台确认线上构建（window.__APP_VERSION__）
 try { window.__APP_VERSION__ = APP_VERSION; } catch (e) {}
 const SCHEMA_VERSION = 4;
@@ -1518,13 +1518,24 @@ const Api = {
   async call(action, payload, opts = {}) {
     const generation=Session.generation;
     const sentToken=this.token;
+    const attempt = action === 'login'
+      ? Array.from(crypto.getRandomValues(new Uint8Array(8)), n=>n.toString(16).padStart(2,'0')).join('') : '';
     const ctrl=new AbortController();
-    const timer=setTimeout(()=>ctrl.abort(),25000);
-    try {
+    let timer;
+    const deadline = new Promise((_,reject)=>{
+      timer=setTimeout(()=>{
+        ctrl.abort();
+        reject(ApiError('请求超时','TIMEOUT',0));
+      },25000);
+    });
+    async function readResponse() {
       const res=await fetch(API_BASE,{method:'POST',headers:{'Content-Type':'application/json',
-        ...(sentToken?{Authorization:'Bearer '+sentToken}:{})},body:JSON.stringify({action,...payload,protocol:64}),
+        ...(sentToken?{Authorization:'Bearer '+sentToken}:{})},body:JSON.stringify({action,...payload,protocol:64,...(attempt ? {attempt} : {})}),
         signal:ctrl.signal,cache:'no-store'});
-      const raw=await res.text();
+      return {res,raw:await res.text()};
+    }
+    try {
+      const {res,raw}=await Promise.race([deadline,readResponse()]);
       if (sentToken && Session.generation===generation) Session.reconcile();
       if (Session.generation!==generation) throw ApiError('会话已更换','STALE_SESSION',0);
       let data;
@@ -1549,7 +1560,11 @@ const Api = {
       if (refreshed && Session.token) Session.refresh(refreshed);
       return data;
     } catch(e) {
-      if (e.name==='AbortError') throw ApiError('请求超时','TIMEOUT',0);
+      if (ctrl.signal.aborted || e.name==='AbortError') {
+        const error=ApiError('请求超时','TIMEOUT',0);
+        if (attempt) error.attempt=attempt;
+        throw error;
+      }
       if (!e.code) throw ApiError('无法连接服务器','NETWORK',0);
       throw e;
     } finally {clearTimeout(timer);}
@@ -1557,6 +1572,20 @@ const Api = {
   async deriveHash(password, salt, kdf, iterations) {
     if (kdf === 'PBKDF2-SHA256') {
       const rounds = clamp(iterations, 100000, 2000000, 600000);
+      async function deriveInPage() {
+        const enc = new TextEncoder();
+        const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+        const bits = await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(salt),iterations:rounds,hash:'SHA-256'},key,256);
+        return Array.from(new Uint8Array(bits), b=>b.toString(16).padStart(2,'0')).join('');
+      }
+      async function boundedFallback() {
+        let timer;
+        try {
+          return await Promise.race([deriveInPage(), new Promise((_, reject)=>{
+            timer=setTimeout(()=>reject(new Error('密码计算超时，请重试')),30000);
+          })]);
+        } finally {clearTimeout(timer);}
+      }
       if (typeof Worker !== 'undefined') {
         return new Promise((resolve, reject) => {
           const code = `self.onmessage=async function(e){const{password,salt,rounds}=e.data;try{const enc=new TextEncoder();const km=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(salt),iterations:rounds,hash:'SHA-256'},km,256);const hash=Array.from(new Uint8Array(bits)).map(b=>b.toString(16).padStart(2,'0')).join('');self.postMessage({hash});}catch(err){self.postMessage({error:err.message});}}`;
@@ -1564,7 +1593,7 @@ const Api = {
           let worker, timer;
           const cleanup = () => { if (timer) clearTimeout(timer); if (worker) worker.terminate(); URL.revokeObjectURL(blobUrl); };
           try { worker = new Worker(blobUrl); }
-          catch (err) { cleanup(); reject(err); return; }
+          catch { cleanup(); resolve(boundedFallback()); return; }
           timer = setTimeout(() => { cleanup(); reject(new Error('密码计算超时，请重试')); }, 30000);
           worker.onmessage = e => { const data = e.data || {}; cleanup(); if(data.error) reject(new Error(data.error)); else resolve(data.hash); };
           worker.onerror = e => { cleanup(); reject(new Error('密码计算线程异常')); };
@@ -1572,10 +1601,7 @@ const Api = {
           try { worker.postMessage({ password, salt, rounds }); } catch (err) { cleanup(); reject(err); }
         });
       }
-      const enc = new TextEncoder();
-      const km = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
-      const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode(salt), iterations: rounds, hash: 'SHA-256' }, km, 256);
-      return Array.from(new Uint8Array(bits)).map(b => b.toString(16).padStart(2, '0')).join('');
+      return boundedFallback();
     }
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + password));
     return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
@@ -1825,6 +1851,10 @@ const Store={
   },
   accept(raw,edits){
     if (!validSnapshot(raw) || raw.accountId!==Session.accountId) throw ApiError('服务器快照无效','BAD_RESPONSE',502);
+    if (this.base && (raw.epoch < this.base.epoch ||
+        (raw.epoch === this.base.epoch && raw.dataRev < this.base.dataRev))) {
+      throw ApiError('收到较早的数据版本，稍后重新同步','STALE_SNAPSHOT',503);
+    }
     if (this.base && this.base.epoch!==raw.epoch) {
       this.confirmedBatches = this.remainingBatches = 0;
       if (hasChanges(edits)) {
@@ -2109,6 +2139,7 @@ function updateSyncUI() {
 let currentDate = new Date();
 let selectedDate = formatDateKey(new Date());
 let draft = {};
+let draftOrigin = null;
 
 function getAutoType(key) {
   const d = parseDateKey(key);
@@ -2595,14 +2626,8 @@ byId('addRecordBtn').onclick = () => {
   
   let baseDraft = rec ? { ...rec } : { shift: 'day', type: autoType, normal: isRest ? 0 : 8, ot: isRest ? 8 : 0, leave: 'none', compensation: 'pay', note: '', deductHours: 8 };
   
-  if (rec && baseDraft.type==='holiday' && Holiday.isHoliday(selectedDate) && autoType==='weekend') baseDraft.type='weekend';
-  if (rec && baseDraft.type==='weekend' && Holiday.isWorkday(selectedDate)) baseDraft.type='normal';
-  if (baseDraft.type === 'normal' && isRest) {
-    baseDraft.type = autoType;
-    baseDraft.ot += baseDraft.normal;
-    baseDraft.normal = 0;
-  }
-  
+  draftOrigin = {date:selectedDate, epoch:Store.base?.epoch,
+    recordTime:rec?.updatedAt, deleteTime:Store.deleted[selectedDate]};
   draft = baseDraft;
   byId('modalDate').textContent = selectedDate;
   syncClockUI();
@@ -2644,6 +2669,13 @@ byId('quick8hBtn').onclick = () => {
 };
 
 byId('clockSaveBtn').onclick = () => {
+  if (!draftOrigin || !Store.base || Store.paused || draftOrigin.date!==selectedDate ||
+      draftOrigin.epoch!==Store.base.epoch) {
+    toast('数据已切换，请重新打开当天的工时记录');return;
+  }
+  if ((draftOrigin.recordTime!==Store.state.records[selectedDate]?.updatedAt ||
+      draftOrigin.deleteTime!==Store.deleted[selectedDate]) &&
+      !confirm('这一天的工时在编辑期间已更新。仍用当前表单覆盖？')) return;
   draft.note = byId('noteInput').value.slice(0, 500);
   
   if (draft.leave==='none' && draft.normal+draft.ot>24) {toast('正班与加班合计不能超过 24 小时');return;}
@@ -3609,10 +3641,10 @@ byId('authForm').onsubmit = async (e) => {
           upgrade = { newHash: upHash, newSalt: upSalt, newIterations: saltRes.targetIterations || 600000 };
         } catch (e) { upgrade = null; }
       }
-      // withData: 登录响应里直接带回用户数据，省掉紧随其后的一次 getData 往返
+      // Keep the login receipt small even for accounts with years of work records.
       step='等待登录回执';
       byId('authBtn').textContent='正在登录…';
-      const res = await Api.login(u, hash, upgrade, true);
+      const res = await Api.login(u, hash, upgrade, false);
       byId('password').value='';
       Session.set(u,res.token,res.accountId,byId('rememberLogin').checked); enterApp(res && res.data ? res.data : null);
     } else {
@@ -3627,7 +3659,7 @@ byId('authForm').onsubmit = async (e) => {
     }
   } catch (err) {
     let message = err.message;
-    if (isLoginMode && err.code==='TIMEOUT') message=step+'超时，请检查网络后再点登录。';
+    if (isLoginMode && err.code==='TIMEOUT') message=step+'超时，请再点登录。'+(err.attempt ? ' 查询编号 '+err.attempt : '');
     if (err.status===429 && err.retryAfterMs>0) message='请求较频繁，请在 '+Math.ceil(err.retryAfterMs/1000)+' 秒后重试。';
     byId('authMsg').textContent = message; byId('authMsg').className = 'auth-msg show error';
   } finally { byId('authSwitchLink').disabled = false; byId('authBtn').disabled = false; byId('authBtn').textContent = isLoginMode ? '登录' : '注册'; }
@@ -3664,7 +3696,9 @@ function enterApp(preloaded) {
   byId('keepDeviceLogin').checked=!!Session.deviceId;
   byId('authPage').style.display = 'none'; byId('app').style.display = 'flex';
   Holiday.ensure(); Store.reset(); Store.load(); byId('taxIncome').value='';
-  if (validSnapshot(preloaded) && preloaded.accountId===Session.accountId) {
+  if (validSnapshot(preloaded) && preloaded.accountId===Session.accountId &&
+      (!Store.base || preloaded.epoch>Store.base.epoch ||
+      (preloaded.epoch===Store.base.epoch && preloaded.dataRev>=Store.base.dataRev))) {
     Store.accept(preloaded,Store.base?changesBetween(Store.base,Store.state):{});
     Store.syncStatus=Store._cachePending?'pending':'synced';
     if (Store._cachePending) Store.flush();
@@ -3691,20 +3725,20 @@ function forceLogout(options={}) {
     Store.persist();
     if (!Store._cachePending && Store.cacheOK && !Store.otherPending()) safeRemove(Store.cacheKey);
   }
-  if (options.expired && Store.volatile.size && Session.accountId) {
+  if (!options.discardCache && Store.volatile.size && Session.accountId) {
     const held = expiredJournals.get(Session.accountId) || new Map();
     for (const [key,entry] of Store.volatile) held.set(key,entry);
     expiredJournals.set(Session.accountId,held);
   }
   const needsTab = expiredJournals.has(Session.accountId);
-  Session.clear();Store.reset();draft={};
+  Session.clear();Store.reset();draft={};draftOrigin=null;
   byId('username').value='';byId('rememberLogin').checked=false;
   for (const id of ['oldPassword','newPassword','newPassword2','deletePassword']) byId(id).value='';
   for (const m of document.querySelectorAll('.modal-overlay.show')) m.classList.remove('show');
   byId('taxIncome').value='';byId('app').inert=false;byId('app').style.display='none';byId('authPage').style.display='flex';
   byId('password').value='';byId('confirmPassword').value='';isLoginMode=true;updateAuthUI('login');updateSyncUI();
-  if (options.expired) {
-    byId('authMsg').textContent=needsTab ? '登录已过期。本页有未保存的工时，请保持页面打开并重新登录原账号。' : '登录已过期，请重新登录。';
+  if (options.expired || needsTab) {
+    byId('authMsg').textContent=needsTab ? '本页有未保存的工时，请保持页面打开并重新登录原账号。' : '登录已过期，请重新登录。';
     byId('authMsg').className='auth-msg show error';
   }
   if (options.cleanupFailed) toast('浏览器未允许完整清理，请清除此网站的数据');
@@ -3730,7 +3764,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 }
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('pagehide', flushOnHide);
-  window.addEventListener('online', () => { if (Session.token && Store._cachePending) Store.flush(); });
+  window.addEventListener('online', () => { if (Session.token && (!Store.base || Store._cachePending || Store.syncStatus==='error')) Store.flush(); });
 }
 
 window.addEventListener('storage',event=>{
