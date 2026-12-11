@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f7f7ef">
 <meta name="color-scheme" content="light">
-<meta name="app-version" content="V6.4.12">
+<meta name="app-version" content="V6.4.13">
 <link rel="preconnect" href="https://api.leoani.dpdns.org" crossorigin>
 <meta name="api-base" content="https://api.leoani.dpdns.org/">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-bc3pNLqK1McHUWLj0Vgw4ucPt8SoKQZU6+iTT9Z3IDw='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-yNiP5rFl7G6n6c7JoJTSlg9f1RvlqOU+giygcyNi6Eo='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>工时记录助手</title>
 <style>
 :root{
@@ -1119,6 +1119,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
       <div style="font-weight:700;">导出 JSON</div>
     </button>
     <button type="button" id="recoverLegacy" hidden>导出升级前的本机待传备份</button>
+    <button type="button" id="exportConflicts" hidden>导出同日工时冲突明细</button>
     <button type="button" id="recoverPending" hidden>导出云端清空前的本机待传备份</button>
     <button class="export-option" id="exportCsvBtn">
       <div class="icon-box" style="background:var(--sys-green);">
@@ -1208,7 +1209,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 <script>
 (function(){
 "use strict";
-const APP_VERSION = 'V6.4.12';
+const APP_VERSION = 'V6.4.13';
 // 暴露版本号，便于在控制台确认线上构建（window.__APP_VERSION__）
 try { window.__APP_VERSION__ = APP_VERSION; } catch (e) {}
 const SCHEMA_VERSION = 4;
@@ -1528,10 +1529,12 @@ const Api = {
         reject(ApiError('请求超时','TIMEOUT',0));
       },25000);
     });
+    let receivedHeaders=false;
     async function readResponse() {
       const res=await fetch(API_BASE,{method:'POST',headers:{'Content-Type':'application/json',
         ...(sentToken?{Authorization:'Bearer '+sentToken}:{})},body:JSON.stringify({action,...payload,protocol:64,...(attempt ? {attempt} : {})}),
         signal:ctrl.signal,cache:'no-store'});
+      receivedHeaders=true;
       return {res,raw:await res.text()};
     }
     try {
@@ -1562,7 +1565,10 @@ const Api = {
     } catch(e) {
       if (ctrl.signal.aborted || e.name==='AbortError') {
         const error=ApiError('请求超时','TIMEOUT',0);
-        if (attempt) error.attempt=attempt;
+        if (attempt) {
+          error.attempt=attempt;
+          error.phase=receivedHeaders?'已收到响应头，正文读取超时':'尚未收到响应头';
+        }
         throw error;
       }
       if (!e.code) throw ApiError('无法连接服务器','NETWORK',0);
@@ -1667,7 +1673,7 @@ function applyChanges(base,edits) {
 }
 function mergeChanges(s,edits) {
   for (const [k,r] of Object.entries(edits.records || {})) {
-    if (!isValidDateKey(k) || !isObject(r) || s.records[k]?.updatedAt>r.updatedAt || s.deleted[k]>=r.updatedAt) continue;
+    if (!isValidDateKey(k) || !isObject(r) || s.records[k]?.updatedAt>=r.updatedAt || s.deleted[k]>=r.updatedAt) continue;
     s.records[k]={...r}; delete s.deleted[k];
   }
   for (const [k,at] of Object.entries(edits.deleted || {})) {
@@ -1750,7 +1756,7 @@ let paintedToday = null;
 
 const Store={
   base:null,state:defaultUserData(),syncStatus:'idle',inflight:null,paused:false,cacheOK:true,
-  previous:null, entries:new Map(), volatile:new Map(),
+  pendingRecords:false, previous:null, entries:new Map(), volatile:new Map(),
   settingsDirty:false,_cachePending:false,retryAttempt:0,confirmedBatches:0,remainingBatches:0,
   get deleted(){return this.state.deleted;},
   get cacheKey(){return 'wc64_cache_'+Session.accountId;},
@@ -1758,7 +1764,7 @@ const Store={
   reset(){
     monthSummaryCache = paintedSummary = null;
     this.confirmedBatches = this.remainingBatches = 0;
-    this.previous=null;this.entries.clear();this.volatile.clear();
+    this.pendingRecords=false;this.previous=null;this.entries.clear();this.volatile.clear();
     clearTimeout(this.saveTimer);this.cancelRetry();
     this.state=defaultUserData();this.base=null;this.inflight=null;this.paused=false;
     this.settingsDirty=false;this._cachePending=false;this.cacheOK=true;this.syncStatus='idle';
@@ -1767,38 +1773,70 @@ const Store={
     if (this.paused || !this.base || fn(this.state)===false) return;
     this.scheduleSave();renderAll();
   },
-  persist(){
+  persist(preferencesOnly=false){
     if (!this.base || !Session.accountId) return;
     if (Session.deviceId && safeGet(DEVICE_LOGIN) !== Session.deviceId) return;
-    const edits = changesBetween(this.previous || this.base, this.state);
+    const before=this.previous || this.base;
+    const edits=preferencesOnly ? {records:{},deleted:{},prefs:diffPrefs(prefsOf(before),prefsOf(this.state))}
+      : changesBetween(before,this.state);
     if (hasChanges(edits)) {
       const suffix = Date.now()+'_'+journalWriter+'_'+String(++journalSequence).padStart(10,'0');
       const key = this.journalPrefix+suffix;
       const entry = {epoch:this.base.epoch, edits};
       this.entries.set(key,entry);
       this.volatile.set(key,entry);
-      this.previous = editBaseline(this.state);
+      this.previous=preferencesOnly ? {...copy(prefsOf(this.state)),records:before.records,deleted:before.deleted}
+        : editBaseline(this.state);
     }
     for (const [key,entry] of this.volatile) {
       if (safeSet(key,JSON.stringify(entry))) this.volatile.delete(key);
     }
-    const pending = changesBetween(this.base,this.state);
-    this._cachePending = hasChanges(pending);
-    this.settingsDirty = !!pending.prefs;
+    if (preferencesOnly) {
+      this.settingsDirty=!!diffPrefs(prefsOf(this.base),prefsOf(this.state));
+    } else {
+      const pending=changesBetween(this.base,this.state);
+      this.pendingRecords=Object.keys(pending.records).length>0 || Object.keys(pending.deleted).length>0;
+      this.settingsDirty=!!pending.prefs;
+    }
+    this._cachePending=this.pendingRecords || this.settingsDirty;
     this.cacheOK = this.volatile.size === 0;
     if (!this.cacheOK) toast('本机未保存，请保留页面并导出数据');
   },
   otherPending(){
     try {return journalKeys(this.journalPrefix).length > 0;} catch {return true;}
   },
+  preserveTies(base,records){
+    for (const [date, candidate] of Object.entries(records || {})) {
+      const kept=base.records[date];
+      if (!kept || kept.updatedAt!==candidate.updatedAt) continue;
+      const record=normalizeRecord(candidate);
+      const value=JSON.stringify({date,record});
+      if (JSON.stringify(normalizeRecord(kept))===JSON.stringify(record)) continue;
+      const prefix=this.cacheKey+'_conflict_'+date+'_';
+      const storage=storageFor(prefix);
+      if (journalKeys(prefix,storage).some(key=>storage.getItem(key)===value)) continue;
+      if (!safeSet(prefix+journalWriter+'_'+(++journalSequence),value))
+        throw ApiError('工时冲突副本未能保存，请先导出本机数据','LOCAL_STORAGE',0);
+      toast(date+' 工时有两个版本，已保留原记录，另一份可在“导出数据”查看');
+    }
+  },
   collect(){
     const entries = new Map();
     try {
       for (const key of journalKeys(this.journalPrefix)) {
-        const entry = safeJson(key);
-        if (entry?.edits) entries.set(key,entry);
+        const raw=storageFor(key).getItem(key);
+        if (raw===null) continue; // Another tab may already have retired the key.
+        const entry=JSON.parse(raw);
+        if (!Number.isSafeInteger(entry?.epoch) || !isObject(entry.edits) ||
+            !['records','deleted','prefs'].some(k=>k in entry.edits) ||
+            ('records' in entry.edits && !isObject(entry.edits.records)) ||
+            ('deleted' in entry.edits && !isObject(entry.edits.deleted)) ||
+            (entry.edits.prefs!=null && !isObject(entry.edits.prefs))) throw Error();
+        entries.set(key,entry);
       }
-    } catch { return; } // Retain in-memory edits when storage is unavailable.
+     } catch {
+      throw ApiError('本机待传记录读取失败，请保留页面并重试同步','JOURNAL_READ',0);
+    }
     for (const [key,entry] of this.volatile) entries.set(key,entry);
     this.entries = entries;
   },
@@ -1814,7 +1852,10 @@ const Store={
     // Durable and memory-only edits can arrive in different insertion orders.
     for (const key of [...this.entries.keys()].sort()) {
       const entry = this.entries.get(key);
-      if (entry.epoch === base.epoch) mergeChanges(state,entry.edits);
+      if (entry.epoch === base.epoch) {
+        this.preserveTies(state,entry.edits.records);
+        mergeChanges(state,entry.edits);
+      }
     }
     return state;
   },
@@ -1867,7 +1908,9 @@ const Store={
       edits={};
     }
     const cold = !this.base || this.base.epoch!==raw.epoch;
-    this.base = normalizeUserData(raw);
+    const incoming=normalizeUserData(raw);
+    this.preserveTies(incoming,edits.records);
+    this.base = incoming;
     this.state = applyChanges(cold ? this.replay(this.base) : this.base,edits);
     const held = expiredJournals.get(raw.accountId);
     if (held) {
@@ -1886,11 +1929,11 @@ const Store={
     this.archiveOlderEntries();
     this.persist();renderAll();syncSettingsUI();
   },
-  scheduleSave(){
+  scheduleSave(preferencesOnly=false){
     monthSummaryCache = null; // In-place edits can change earnings or the cumulative time-off balance.
     if (!this.base || this.paused) return;
     if (this.syncStatus !== 'saving') this.syncStatus='pending';
-    this.persist();clearTimeout(this.saveTimer);
+    this.persist(preferencesOnly);clearTimeout(this.saveTimer);
     this.saveTimer=setTimeout(()=>this.flush(),500);updateSyncUI();
   },
   cancelRetry(){clearTimeout(this.retryTimer);this.retryTimer=null;this.retryAttempt=0;},
@@ -1899,6 +1942,26 @@ const Store={
     const delay=Math.max(e?.retryAfterMs || 0,Math.min(60000,1500*2**Math.min(this.retryAttempt++,6)));
     this.retryTimer=setTimeout(()=>{this.retryTimer=null;this.flush();},delay);
   },
+  async refreshFromTab(){
+    if (!Session.deviceId || !this.base || this.paused || logoutInProgress) return;
+    const generation=Session.generation;
+    if (this.inflight) await this.inflight.catch(()=>false);
+    if (Session.generation!==generation || !this.base || this.paused || logoutInProgress) return;
+    const cached=safeJson(this.cacheKey)?.base;
+    if (!validSnapshot(cached) || cached.accountId!==Session.accountId ||
+        cached.epoch<this.base.epoch || (cached.epoch===this.base.epoch && cached.dataRev<=this.base.dataRev)) return;
+    try {
+      this.persist();
+      this.collect();
+      const same=cached.epoch===this.base.epoch;
+      const source=same ? cached : this.base;
+      const pending=changesBetween(source,this.replay(source));
+      this.accept(cached,pending);
+      this.syncStatus=this._cachePending?'pending':'synced';
+      if (this._cachePending) this.scheduleSave();
+    } catch(e) {this.syncStatus='error';toast(e.message);}
+    updateSyncUI();
+  },
   async flush(){
     if (!Session.token || this.paused) return false;
     if (this.inflight) return this.inflight;
@@ -1906,9 +1969,22 @@ const Store={
     const generation=Session.generation;
     const run = () => Session.generation===generation && !this.paused ? this.sync(generation) : false;
     const locks = globalThis.navigator?.locks;
-    const task = locks ? locks.request(this.journalPrefix,run) : run();
+    const wait=locks ? new AbortController() : null;
+    const waitTimer=wait ? setTimeout(()=>wait.abort(),8000) : null;
+    const task=locks ? locks.request(this.journalPrefix,{signal:wait.signal},()=>{
+      clearTimeout(waitTimer);
+      return run();
+    }).catch(e=>{
+      if (generation===Session.generation) {
+        this.syncStatus='error';
+        toast(wait.signal.aborted?'其他页面正在同步，请稍后重试':(e.message || '暂时无法取得同步锁'));
+        if (wait.signal.aborted) this.retry();
+      }
+      return false;
+    }) : run();
     this.inflight=task;
     try {return await task;} finally {
+      if (wait) clearTimeout(waitTimer);
       if (this.inflight===task) {
         this.inflight=null;
         if (this.syncStatus==='saving') this.syncStatus=this._cachePending?'pending':'idle';
@@ -1921,9 +1997,9 @@ const Store={
     this.syncStatus='saving';
     try {
       // Reconcile shared work once we hold the account's sync lock.
+      if (this.base) this.persist();
+      this.collect();
       if (this.base) {
-        this.persist();
-        this.collect();
         const cached=safeJson(this.cacheKey)?.base;
         this.state=this.replay(this.base);
         this.previous=editBaseline(this.state);
@@ -1966,6 +2042,7 @@ const Store={
           const result=await Api.setData(Session.username,payload,!!part.prefs,{epoch:this.base.epoch,rev:this.base.dataRev});
           if (!current()) return false;
           this.persist();
+          this.preserveTies(result.data,part.records);
           this.accept(result.data,changesBetween(sent,this.state));
           this.retire(covered);
           this.confirmedBatches++;
@@ -2841,7 +2918,7 @@ byId('taxSpecialList').addEventListener('input', e => {
   Store.state.settings.taxSpecial[key] = val;
   
   Store.settingsDirty = true;
-  Store.scheduleSave();
+  Store.scheduleSave(true);
   calcTax();
 });
 
@@ -2880,7 +2957,7 @@ function applyInsuranceForMode(mode) {
   if (INSURANCE_KEYS.every((k) => num(cur[k]) === target[k])) return false;
   Store.state.insurance = target;
   Store.settingsDirty = true;
-  Store.scheduleSave();
+  Store.scheduleSave(true);
   return true;
 }
 
@@ -2913,7 +2990,7 @@ function persistInsuranceInputs() {
   Store.state.insurance = ins;
   setIfIdle('salaryFundRate', ins.fund);
   Store.settingsDirty = true;
-  Store.scheduleSave();
+  Store.scheduleSave(true);
 }
 const contributionFields = {
   socialReference: 'reference', socialFloor: 'floor',
@@ -2999,7 +3076,7 @@ function saveContributionField(key, value) {
   if (s.mode !== 'salary') return;
   s.contributionPlan = normalizeContributionPlan({ ...s.contributionPlan, [key]: value });
   Store.settingsDirty = true;
-  Store.scheduleSave();
+  Store.scheduleSave(true);
   syncContributionUI();
   calcTax();
 }
@@ -3085,12 +3162,9 @@ document.querySelectorAll('#modeSwitch button').forEach(b => b.onclick = () => {
   Store.state.settings.mode = mode;
   Store.settingsDirty = true;
   applyInsuranceForMode(mode);
-  Store.scheduleSave();
-  syncCalcSalaryUI();
-  syncInsuranceUI();
-  syncSettingsUI();   // 同步当前薪资模式、目标显隐等
+  Store.scheduleSave(true);
+  syncSettingsUI();
   renderAll();
-  calcTax();
 });
 
 
@@ -3127,7 +3201,7 @@ function persistSalaryInputs() {
   if (!changed) return;
   Object.assign(s, next);
   Store.settingsDirty = true;
-  Store.scheduleSave();
+  Store.scheduleSave(true);
 }
 ['inNormal','inHoliday','inBaseSalary','inPerformance','inSalaryDays','inSalaryHours'].forEach((id) => {
   const el = byId(id);
@@ -3142,20 +3216,20 @@ function persistSalaryInputs() {
 byId('inSalaryFixedMode').addEventListener('change', () => {
   Store.state.settings.salaryFixedMode = byId('inSalaryFixedMode').value === 'monthly' ? 'monthly' : 'daily';
   Store.settingsDirty = true;
-  Store.scheduleSave();
+  Store.scheduleSave(true);
   renderAll();
 });
 byId('goalInput').addEventListener('input', (e) => {
   sanitizeNumericInput(e.target);
   Store.state.goal = clamp(e.target.value, 0, 1000, 0);
   Store.settingsDirty = true;
-  Store.scheduleSave();
+  Store.scheduleSave(true);
   renderAll();
 });
 byId('taxUseCumulative').addEventListener('change', () => {
   Store.state.settings.taxUseCumulative = byId('taxUseCumulative').checked === true;
   Store.settingsDirty = true;
-  Store.scheduleSave();
+  Store.scheduleSave(true);
   calcTax();
 });
 
@@ -3241,7 +3315,7 @@ function saveTaxEntry(field,el) {
   const rows=Store.state.settings.taxHistory ||= {};
   const entry=rows[taxMonthKey()] ||= {};
   if (el.value==='') delete entry[field]; else entry[field]=Number(el.value);
-  Store.state.settings.taxHistory=normalizeTaxHistory(rows);Store.scheduleSave();
+  Store.state.settings.taxHistory=normalizeTaxHistory(rows);Store.scheduleSave(true);
 }
 for (const [id,field] of [['taxPriorBase','priorBase'],['taxPriorPaid','priorPaid'],['taxMonths','months']]) {
   byId(id).addEventListener('input',e=>{saveTaxEntry(field,e.target);calcTax();});
@@ -3389,7 +3463,15 @@ byId('openExportBtn').onclick=()=>{
   const old=Store.base?.legacyCacheEligible && safeJson(CACHE_PREFIX+Session.username);
   byId('recoverLegacy').hidden=!old?.state || (old.pending===false && !old.dirty);
   byId('recoverPending').hidden=!pendingRecovery();
+  byId('exportConflicts').hidden=!journalKeys(Store.cacheKey+'_conflict_').length;
   openModal(byId('exportModal'));
+};
+byId('exportConflicts').onclick=()=>{
+  try {
+    const prefix=Store.cacheKey+'_conflict_';
+    const copies=journalKeys(prefix).map(key=>JSON.parse(storageFor(key).getItem(key))).filter(Boolean);
+    downloadFile('worktime_conflicts_'+formatDateKey(new Date())+'.json',JSON.stringify(copies,null,2),'application/json');
+  } catch {toast('冲突明细读取失败，请稍后重试');}
 };
 byId('recoverLegacy').onclick=()=>{
   if (!Store.base?.legacyCacheEligible) return;
@@ -3435,6 +3517,7 @@ byId('importFile').onchange=async e=>{
     const prefsPresent=isObject(raw.settings) || isObject(raw.insurance) || raw.goal!==undefined;
     const summary='新增 '+added+' 天，更新 '+(dates.length-added)+' 天，删除 '+removed+' 天。';
     if (!confirm(summary+'\n'+(withSettings && prefsPresent ? '同时应用备份中的设置。' : '保留当前设置。')+'继续导入？')) return;
+    Store.preserveTies(Store.state,clean.records);
     Store.mutate(s=>{
       s.records=preview.records;s.deleted=preview.deleted;
       if (withSettings && isObject(raw.settings)) s.settings=clean.settings;
@@ -3476,7 +3559,7 @@ function olderLocalDataRemains() {
 function hasOfflineData() {
   const old = Store.base?.legacyCacheEligible && safeJson(CACHE_PREFIX+Session.username);
   return expiredJournals.has(Session.accountId) || olderLocalDataRemains() || Store._cachePending || Store.volatile.size > 0 || Store.otherPending() ||
-    !!safeGet(Store.cacheKey+'_recovery') || (old?.state && (old.pending!==false || old.dirty));
+    !!safeGet(Store.cacheKey+'_recovery') || journalKeys(Store.cacheKey+'_conflict_').length>0 || (old?.state && (old.pending!==false || old.dirty));
 }
 byId('logoutBtn').onclick = async () => {
   if (logoutInProgress) return;
@@ -3659,7 +3742,7 @@ byId('authForm').onsubmit = async (e) => {
     }
   } catch (err) {
     let message = err.message;
-    if (isLoginMode && err.code==='TIMEOUT') message=step+'超时，请再点登录。'+(err.attempt ? ' 查询编号 '+err.attempt : '');
+    if (isLoginMode && err.code==='TIMEOUT') message=step+'超时，请再点登录。'+(err.phase ? err.phase+'。' : '')+(err.attempt ? ' 查询编号 '+err.attempt : '');
     if (err.status===429 && err.retryAfterMs>0) message='请求较频繁，请在 '+Math.ceil(err.retryAfterMs/1000)+' 秒后重试。';
     byId('authMsg').textContent = message; byId('authMsg').className = 'auth-msg show error';
   } finally { byId('authSwitchLink').disabled = false; byId('authBtn').disabled = false; byId('authBtn').textContent = isLoginMode ? '登录' : '注册'; }
@@ -3695,7 +3778,9 @@ function enterApp(preloaded) {
   }
   byId('keepDeviceLogin').checked=!!Session.deviceId;
   byId('authPage').style.display = 'none'; byId('app').style.display = 'flex';
-  Holiday.ensure(); Store.reset(); Store.load(); byId('taxIncome').value='';
+  Holiday.ensure(); Store.reset();
+  try {Store.load();} catch(e) {Store.syncStatus='error';toast(e.message);}
+   byId('taxIncome').value='';
   if (validSnapshot(preloaded) && preloaded.accountId===Session.accountId &&
       (!Store.base || preloaded.epoch>Store.base.epoch ||
       (preloaded.epoch===Store.base.epoch && preloaded.dataRev>=Store.base.dataRev))) {
@@ -3768,6 +3853,7 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 }
 
 window.addEventListener('storage',event=>{
+  if (event.key===Store.cacheKey && event.newValue) Store.refreshFromTab();
   if (event.key===null || event.key===DEVICE_LOGIN || (Session.deviceId && event.key===deviceKey(Session.deviceId))) Session.reconcile();
 });
 window.addEventListener('beforeunload',event=>{
@@ -3775,8 +3861,9 @@ window.addEventListener('beforeunload',event=>{
     event.preventDefault();event.returnValue='';
   }
 });
-window.addEventListener('pageshow',()=>Session.reconcile());
-document.addEventListener('visibilitychange',()=>{if (document.visibilityState==='visible') Session.reconcile();});
+function resumeTab(){Session.reconcile();Store.refreshFromTab();}
+window.addEventListener('pageshow',resumeTab);
+document.addEventListener('visibilitychange',()=>{if (document.visibilityState==='visible') resumeTab();});
 Session.init();
 if (Session.username && Session.token) enterApp();
 else { byId('authPage').style.display = 'flex'; updateAuthUI('login'); }
