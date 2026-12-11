@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f7f7ef">
 <meta name="color-scheme" content="light">
-<meta name="app-version" content="V6.4.15">
+<meta name="app-version" content="V6.4.17">
 <link rel="preconnect" href="https://api.leoani.dpdns.org" crossorigin>
 <meta name="api-base" content="https://api.leoani.dpdns.org/">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-UhFCTdGEDItdnzs2jfwxcJWVb/AZTLmnN+K1rAFcDK8='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-6XKG7+syuRcFZ0Gr64dRJ4+g3K6YRKVnCeLnbc8kvWw='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>工时记录助手</title>
 <style>
 :root{
@@ -187,9 +187,6 @@ button{background:none;border:none;cursor:pointer;}
 
 /* 计算器 */
 .calc-mode-hint{margin:0 0 16px;padding:10px 14px;border-radius:var(--radius-m);background:var(--brand-soft);color:var(--brand);font-size:13px;font-weight:600;}
-.calc-tabs{display:flex;background:var(--sys-surface);padding:0 16px;gap:8px;position:sticky;top:0;z-index:5;border-bottom:0.5px solid var(--sys-border);}
-.calc-tab{flex:1;padding:16px 0;font-size:15px;font-weight:600;color:var(--sys-text-sec);border-bottom:2px solid transparent;transition:color 0.2s,border-color 0.2s;cursor:pointer;text-align:center;}
-.calc-tab.active{color:var(--sys-blue);border-bottom-color:var(--sys-blue);}
 .calc-panel{display:none;padding:20px 16px;}
 .calc-panel.active{display:block;}
 .calc-display{background:var(--sys-surface);border-radius:var(--radius-m);padding:20px;margin-bottom:16px;text-align:right;min-height:90px;display:flex;flex-direction:column;align-items:flex-end;justify-content:flex-end;gap:8px;}
@@ -350,7 +347,6 @@ body{background:var(--sys-bg);}
 .calc-detail-title{grid-column:2;text-align:center;font-size:1.0625rem;font-weight:750;line-height:1.35;}
 .calc-detail{container-type:inline-size;}
 @container (max-width:15em){.calc-back span{display:none;}}
-.calc-tabs{display:none!important;}
 .calc-panel{padding:19px var(--page-gutter);}
 .calc-panel .form-group label{font-size:13px;margin-bottom:8px;}
 .calc-panel .card{margin-left:0;margin-right:0;}
@@ -401,7 +397,6 @@ body{background:var(--sys-bg);}
 .salary-settings-section{margin-top:14px;}
 .contribution-preview{color:var(--brand);font-size:.87rem;line-height:1.55;margin:2px 0 14px;font-variant-numeric:tabular-nums;}
 .contribution-caption{color:var(--sys-text-sec);font-size:.82rem;line-height:1.5;margin:0 0 12px;}
-.calc-tabs-compat{display:none!important;}
 
 .tab-item{background:transparent;border:0;font-family:inherit;}
 #calendarCard{touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;}
@@ -811,11 +806,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
           <button type="button" class="calc-back" id="calcBackBtn" aria-label="返回工具中心"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false"><path d="M10.5 3 5.5 8l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>工具中心</span></button>
           <h1 class="calc-detail-title" id="calcPageTitle">薪资测算</h1>
         </div>
-        <!-- 隐藏的兼容切换器：保留原有 data-tab / ID 绑定，由工具入口分别打开独立页面 -->
-        <div class="calc-tabs calc-tabs-compat" id="calcTabs" aria-hidden="true">
-          <button type="button" class="calc-tab" data-tab="salary" tabindex="-1">薪资测算</button>
-          <button type="button" class="calc-tab" data-tab="tax" tabindex="-1">个税计算</button>
-        </div>
 
       <div class="calc-panel" id="calcTax">
         <div class="form-group"><label for="taxPeriod">估算月份</label><input type="month" id="taxPeriod"></div>
@@ -930,7 +920,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
               <div class="form-group"><label for="salaryFundRate">公积金个人比例</label><div class="input-wrap"><input id="salaryFundRate" type="number" min="0" max="50" step="0.01" inputmode="decimal"><span class="suffix">%</span></div></div>
             </div>
             <p class="contribution-caption">档位用于估算，请按当地标准或工资单填写。社保个人比例可在「个税计算」中调整。</p>
-            </div><div id="szPlan" class="hidden"><div class="salary-fields-grid"><div class="form-group"><label for="szLocal">户籍</label><select class="settings-select" id="szLocal"><option value="0">非深户</option><option value="1">深户</option></select></div><div class="form-group"><label for="szSecond">职工医保</label><select class="settings-select" id="szSecond"><option value="0">一档</option><option value="1">二档</option></select></div><div class="form-group"><label for="szWage">社保申报月工资</label><div class="input-wrap"><input id="szWage" type="number" min="0" max="10000000.0" step="0.01" placeholder="留空按税前收入试算" inputmode="decimal"><span class="suffix">元</span></div></div><div class="form-group"><label for="szJobWage">失业险申报工资</label><div class="input-wrap"><input id="szJobWage" type="number" min="0" max="10000000.0" step="0.01" placeholder="默认同社保申报工资" inputmode="decimal"><span class="suffix">元</span></div></div><div class="form-group"><label for="szHousing">公积金申报基数</label><div class="input-wrap"><input id="szHousing" type="number" min="0" max="10000000.0" step="0.01" placeholder="默认同申报工资" inputmode="decimal"><span class="suffix">元</span></div></div><div class="form-group"><label for="szPersonalFund">个人公积金比例</label><div class="input-wrap"><input id="szPersonalFund" type="number" min="5" max="12" step="0.01" placeholder="5–12" inputmode="decimal"><span class="suffix">%</span></div></div><div class="form-group"><label for="szEmployerFund">单位公积金比例</label><div class="input-wrap"><input id="szEmployerFund" type="number" min="5" max="12" step="0.01" placeholder="5–12" inputmode="decimal"><span class="suffix">%</span></div></div><div class="form-group"><label for="szInjury">工伤单位核定费率</label><div class="input-wrap"><input id="szInjury" type="number" min="0" max="100" step="0.01" placeholder="选填" inputmode="decimal"><span class="suffix">%</span></div></div></div><p class="contribution-caption">按单位申报工资和各险种上下限估算。工伤费率留空时，单位小计暂不含工伤。<a href="https://hsa.sz.gov.cn/gkmlpt/content/12/12567/post_12567884.html" target="_blank" rel="noopener">医保依据</a> · <a href="https://guangdong.chinatax.gov.cn/gdsw/ssfggds/2026-10/08/content_b40dcb7bf605411fbb12e0f81281dc6b.shtml" target="_blank" rel="noopener">养老依据</a></p></div><p id="cityBasis" class="contribution-caption"></p>
+            </div><div id="szPlan" class="hidden"><div class="salary-fields-grid"><div class="form-group"><label for="szLocal">户籍</label><select class="settings-select" id="szLocal"><option value="0">非深户</option><option value="1">深户</option></select></div><div class="form-group"><label for="szSecond">职工医保</label><select class="settings-select" id="szSecond"><option value="0">一档</option><option value="1">二档</option></select></div><div class="form-group"><label for="szWage">社保申报月工资</label><div class="input-wrap"><input id="szWage" type="number" min="0" max="10000000.0" step="0.01" placeholder="留空按税前收入试算" inputmode="decimal"><span class="suffix">元</span></div></div></div><p class="contribution-caption">各险种基数随申报工资计算。需要调整公积金或工伤等单项时，展开下方「自定义各险种参数」。<a href="https://hsa.sz.gov.cn/gkmlpt/content/12/12567/post_12567884.html" target="_blank" rel="noopener">医保依据</a> · <a href="https://guangdong.chinatax.gov.cn/gdsw/ssfggds/2026-10/08/content_b40dcb7bf605411fbb12e0f81281dc6b.shtml" target="_blank" rel="noopener">养老依据</a></p></div><p id="cityBasis" class="contribution-caption"></p>
  <details id="feeEditor"><summary>自定义各险种参数</summary>
  <div class="salary-fields-grid"><div class="form-group"><label for="feeKind">险种</label><select id="feeKind" class="settings-select"><option value="0">养老</option><option value="1">医疗</option><option value="2">失业</option><option value="3">工伤</option><option value="4">生育</option><option value="5">公积金</option></select></div><div class="form-group"><label for="feebase">实际缴费基数（元）</label><input id="feebase" type="number" inputmode="decimal" min="0" max="10000000" step="0.01"></div><div class="form-group"><label for="feepr">个人比例（%）</label><input id="feepr" type="number" inputmode="decimal" min="0" max="100" step="0.01"></div><div class="form-group"><label for="feeer">单位比例（%）</label><input id="feeer" type="number" inputmode="decimal" min="0" max="100" step="0.01"></div><div class="form-group"><label for="feeextra">个人固定附加额（元/月）</label><input id="feeextra" type="number" inputmode="decimal" min="0" max="10000" step="0.01"></div></div><p class="contribution-caption">修改仅用于本方案。清空单项可恢复默认值。</p><button type="button" id="feeReset">恢复本险种默认值</button></details><div id="szBreakdown"></div><p class="contribution-preview" id="salaryContributions" aria-live="polite"></p>
           </div>
@@ -1210,7 +1200,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 <script>
 (function(){
 "use strict";
-const APP_VERSION = 'V6.4.15';
+const APP_VERSION = 'V6.4.17';
 // 暴露版本号，便于在控制台确认线上构建（window.__APP_VERSION__）
 try { window.__APP_VERSION__ = APP_VERSION; } catch (e) {}
 const SCHEMA_VERSION = 4;
@@ -2600,9 +2590,11 @@ document.querySelectorAll('[data-open-tool]').forEach(el => {
     const tabName = el.dataset.openTool;
     byId('toolHome').classList.add('hidden');
     byId('calcDetail').classList.remove('hidden');
-    const tab = document.querySelector('.calc-tab[data-tab="' + tabName + '"]');
-    if (tab) tab.click();
-    byId('calcPageTitle').textContent = tabName === 'tax' ? '个税计算' : '薪资测算';
+    const isTax=tabName==='tax';
+    byId('calcSalary').classList.toggle('active',!isTax);
+    byId('calcTax').classList.toggle('active',isTax);
+    byId('calcPageTitle').textContent=isTax?'个税计算':'薪资测算';
+    if (isTax) {fillTaxIncomeIfEmpty();calcTax();}
     byId('mainScroll').scrollTop = 0;
   });
 });
@@ -3021,33 +3013,23 @@ const contributionFields = {
   socialCeiling: 'ceiling', salaryFundBase: 'fundBase'
 };
 
-function shenzhenEstimate(gross, sz) {
+function shenzhenFeeRows(gross, sz) {
   const wage = sz.wage || gross;
   const base = (v, lo, hi) => Math.min(hi, Math.max(lo,v));
   const pension = base(wage,5521,27603), medical = base(wage,6727,33633);
   const job = base(sz.jobWage || wage,2700,48471), fund = base(sz.housing || wage,2520,48471);
-  const rows = [
-    ['养老',pension,8,sz.local ? 17 : 16], ['医疗',medical,sz.second ? 0.5 : 2,sz.second ? 1.5 : 6],
-    ['失业',job,0.2,0.8], ['工伤',wage,0,sz.injury], ['生育',medical,0,0.5],
-    ['公积金',fund,sz.personalFund,sz.employerFund]
+  return [
+    {amount:pension,pr:8,er:sz.local?17:16},
+    {amount:medical,pr:sz.second?0.5:2,er:sz.second?1.5:6},
+    {amount:job,pr:0.2,er:0.8},
+    {amount:wage,pr:0,er:sz.injury || null},
+    {amount:medical,pr:0,er:0.5},
+    {amount:fund,pr:sz.personalFund,er:sz.employerFund}
   ];
-  let personalCents=0, employerCents=0;
-  const items=rows.map(([name,amount,pr,er])=>{
-    const pc=Math.round(amount*pr), ec=Math.round(amount*er);
-    personalCents+=pc; employerCents+=ec;
-    return {name,amount,pr,er,personal:pc/100,employer:ec/100};
-  });
-  return {items,total:personalCents/100,employer:employerCents/100};
 }
 
-function basicEstimate(gross, rates, settings, period) {
-  if (settings.mode === 'salary' && settings.contributionPlan.sz?.enabled) {
-    if (period && (period < '2026-09' || period > '2026-12')) return {error:'该月超出深圳方案适用期，请选择通用方案'};
-    return shenzhenEstimate(gross, settings.contributionPlan.sz);
-  }
-  let socialBase = gross, fundBase = gross;
-  if (settings.mode === 'salary') {
-    const plan = settings.contributionPlan;
+function genericFeeBases(gross,plan) {
+    let socialBase=gross;
     if (plan.floor && plan.ceiling && plan.floor > plan.ceiling)
       return { error: '社保基数下限不能高于上限' };
     if (plan.tier==='floor' || plan.tier==='ceiling') {
@@ -3058,11 +3040,7 @@ function basicEstimate(gross, rates, settings, period) {
       socialBase = plan.reference * Number(plan.tier) / 100;
     }
     socialBase = Math.min(plan.ceiling || Infinity, Math.max(plan.floor, socialBase));
-    fundBase = plan.fundBase || socialBase;
-  }
-  const social = socialBase * (rates.pension + rates.medical + rates.unemployment) / 100;
-  const fund = fundBase * rates.fund / 100;
-  return { socialBase, fundBase, total: social + fund };
+    return {socialBase,fundBase:plan.fundBase || socialBase};
 }
 
 const feeKeys=['pension','medical','job','injury','birth','fund'];
@@ -3086,7 +3064,7 @@ function feeProfile(plan){
   return plan.cities?.city || (plan.sz?.enabled?'sz':'generic');
 }
 function contributionEstimate(gross,rates,settings,period){
-  if (settings.mode!=='salary') return basicEstimate(gross,rates,settings,period);
+  if (settings.mode!=='salary') return {total:gross*(rates.pension+rates.medical+rates.unemployment)/100 + gross*rates.fund/100};
   const plan=settings.contributionPlan, id=feeProfile(plan), city=cityFees[id];
   let rows;
   if (city) {
@@ -3095,13 +3073,15 @@ function contributionEstimate(gross,rates,settings,period){
     const personal=[8,2,city.jobRates[0],0,0,5];
     const employer=[16,city.medicalRate,city.jobRates[1],null,city.birthRate||0,5];
     rows=bounds.map(([lo,hi],i)=>({amount:Math.min(hi,Math.max(lo,gross)),pr:personal[i],er:employer[i],extra:i===1?(city.extra||0):0}));
+  } else if (id==='sz') {
+    if (period && (period<'2026-09' || period>'2026-12')) return {error:'该月超出深圳方案适用期，请选择通用方案'};
+    rows=shenzhenFeeRows(gross,plan.sz);
   } else {
-    const base=basicEstimate(gross,rates,settings,period);
+    const base=genericFeeBases(gross,plan);
     if(base.error) return base;
-    rows=base.items || [rates.pension,rates.medical,rates.unemployment,0,0,rates.fund].map((pr,i)=>({
+    rows=[rates.pension,rates.medical,rates.unemployment,0,0,rates.fund].map((pr,i)=>({
       pr,er:null,amount:i===5?base.fundBase:base.socialBase
     }));
-    if(id==='sz' && !plan.sz.injury) rows[3].er=null;
   }
   let pc=0,ec=0;
   const items=rows.map((row,i)=>{
@@ -3140,7 +3120,7 @@ function renderContributionPreview() {
   byId('salaryContributions').textContent='个人扣款 '+money(result.total)+' · 单位小计 '+money(result.employer)+(result.items.some(r=>r.er===null)?'（不含待填项）':'');
 }
 
-const szFields = {'szLocal': 'local', 'szSecond': 'second', 'szWage': 'wage', 'szJobWage': 'jobWage', 'szHousing': 'housing', 'szPersonalFund': 'personalFund', 'szEmployerFund': 'employerFund', 'szInjury': 'injury'};
+const szFields = {szLocal:'local',szSecond:'second',szWage:'wage'};
 function syncContributionUI() {
   const plan = Store.state.settings.contributionPlan;
   const sz=normalizeShenzhen(plan.sz), active=sz.enabled && Store.state.settings.mode==='salary';
@@ -3159,10 +3139,10 @@ function syncContributionUI() {
   renderContributionPreview();
 }
 
-function saveContributionField(key, value) {
+function saveContributionPlan(patch) {
   const s = Store.state.settings;
   if (s.mode !== 'salary') return;
-  s.contributionPlan = normalizeContributionPlan({ ...s.contributionPlan, [key]: value });
+  s.contributionPlan = normalizeContributionPlan({ ...s.contributionPlan, ...patch });
   Store.settingsDirty = true;
   Store.scheduleSave(true);
   syncContributionUI();
@@ -3175,10 +3155,7 @@ byId('regionPlan').addEventListener('change', e => {
   let tier=plan.tier;
   if (choice==='reference') tier=['60','100','200','300'].includes(tier)?tier:'100';
   else if (choice!=='sz' && !Object.hasOwn(cityFees,choice)) tier=choice==='custom'?'income':choice;
-  s.contributionPlan=normalizeContributionPlan({...plan,tier,cities:{...plan.cities,city:Object.hasOwn(cityFees,choice)?choice:''},sz:{...normalizeShenzhen(plan.sz),enabled:choice==='sz'}});
-  Store.scheduleSave(true);
-  syncContributionUI();
-  calcTax();
+  saveContributionPlan({tier,cities:{...plan.cities,city:Object.hasOwn(cityFees,choice)?choice:''},sz:{...normalizeShenzhen(plan.sz),enabled:choice==='sz'}});
 });
 byId('feeKind').addEventListener('change',renderContributionPreview);
 function editFee(field,input){
@@ -3191,7 +3168,16 @@ function editFee(field,input){
     const row=profile[key] ||= {};
     if(input.value==='') delete row[field]; else row[field]=Number(input.value);
   }
-  saveContributionField('cities',cities);
+  // Older releases stored these defaults in the Shenzhen form. Remove only
+  // the matching legacy values when the corresponding override is edited.
+  if (id==='sz') {
+    const legacy={fund:{base:'housing',pr:'personalFund',er:'employerFund'},job:{base:'jobWage'},injury:{er:'injury'}};
+    const sz={...plan.sz};
+    for (const [which,name] of Object.entries(legacy[key] || {})) {
+      if (!field || field===which) delete sz[name];
+    }
+    saveContributionPlan({sz,cities});
+  } else saveContributionPlan({cities});
 }
 for(const field of ['base','pr','er','extra']){
   byId('fee'+field).addEventListener('change',e=>editFee(field,e.target));
@@ -3204,14 +3190,14 @@ for (const [id,key] of Object.entries(szFields)) {
     const value=typeof previous[key]==='boolean'?el.value==='1':Number(el.value);
     const next=normalizeShenzhen({...previous,[key]:value});
     el.value=typeof next[key]==='boolean'?Number(next[key]):next[key]||'';
-    saveContributionField('sz',next);
+    saveContributionPlan({sz:next});
   });
 }
-byId('socialTier').addEventListener('change', e => saveContributionField('tier', e.target.value));
+byId('socialTier').addEventListener('change', e => saveContributionPlan({tier:e.target.value}));
 for (const [id, key] of Object.entries(contributionFields)) {
   byId(id).addEventListener('input', e => {
     if (!e.target.validity || e.target.validity.valid)
-      saveContributionField(key, Number(e.target.value));
+      saveContributionPlan({[key]:Number(e.target.value)});
   });
   byId(id).addEventListener('change', e => {
     const value = Store.state.settings.contributionPlan[key];
@@ -3230,18 +3216,7 @@ byId('salaryFundRate').addEventListener('change', e => { e.target.value = Store.
 function syncSettingsUI() {
   const s = Store.state.settings;
   document.querySelectorAll('#modeSwitch button').forEach(b => b.classList.toggle('active', b.dataset.mode === s.mode));
-  byId('hourlyForm').classList.toggle('hidden', s.mode !== 'hourly');
-  byId('salaryForm').classList.toggle('hidden', s.mode !== 'salary');
-
   byId('goalInputGroup').classList.toggle('hidden', s.mode !== 'hourly');
-
-  setIfIdle('inNormal', s.normalRate || '');
-  setIfIdle('inHoliday', s.holidayRate || '');
-  setIfIdle('inSalaryFixedMode', s.salaryFixedMode);
-  setIfIdle('inBaseSalary', s.baseSalary || '');
-  setIfIdle('inPerformance', s.performance || '');
-  setIfIdle('inSalaryDays', s.salaryDays);
-  setIfIdle('inSalaryHours', s.salaryHours);
   setIfIdle('goalInput', Store.state.goal || '');
 
   // 计算器设置（随账号保存）
@@ -3269,8 +3244,7 @@ function syncSettingsUI() {
 }
 document.querySelectorAll('#modeSwitch button').forEach(b => b.onclick = () => {
   const mode = b.dataset.mode === 'salary' ? 'salary' : 'hourly';
-  document.querySelectorAll('#modeSwitch button').forEach(x => x.classList.remove('active'));
-  b.classList.add('active');
+  if (mode===Store.state.settings.mode) return;
   // 立即写进账号（不再需要"保存设置"）
   Store.state.settings.mode = mode;
   Store.settingsDirty = true;
@@ -3282,15 +3256,6 @@ document.querySelectorAll('#modeSwitch button').forEach(b => b.onclick = () => {
 
 
 /* 计算器 */
-document.querySelectorAll('.calc-tab').forEach(tab => tab.onclick = () => {
-  document.querySelectorAll('.calc-tab').forEach(t => t.classList.remove('active'));
-  document.querySelectorAll('.calc-panel').forEach(p => p.classList.remove('active'));
-  tab.classList.add('active');
-  byId('calc' + tab.dataset.tab.charAt(0).toUpperCase() + tab.dataset.tab.slice(1)).classList.add('active');
-  if (byId('calcPageTitle')) byId('calcPageTitle').textContent = tab.dataset.tab === 'tax' ? '个税计算' : '薪资测算';
-  
-  if (tab.dataset.tab==='tax') {fillTaxIncomeIfEmpty();calcTax();}
-});
 ['taxIncome','taxPension','taxMedical','taxUnemployment','taxFund'].forEach(id => {
   byId(id).addEventListener('input', e => {
     sanitizeNumericInput(e.target);
@@ -3298,7 +3263,6 @@ document.querySelectorAll('.calc-tab').forEach(tab => tab.onclick = () => {
     calcTax();
   });
 });
-/** 把工资页的输入写回 settings（与设置页同一字段），并同步另一端 UI */
 /** 把计算页的薪资输入写回 settings（唯一数据源），改动即保存 */
 function persistSalaryInputs() {
   const s = Store.state.settings;
@@ -3653,8 +3617,8 @@ byId('clearAllBtn').onclick = async () => {
     if (generation!==Session.generation || !Store.base) return;
     const result=await Api.clearData(Session.username,{epoch:Store.base.epoch,rev:Store.base.dataRev});
     if (generation!==Session.generation) return;
-    Store.retire([...Store.entries.keys()]);Store.reset();Store.accept(result.data,{});Store.syncStatus='synced';byId('taxIncome').value='';
-    syncSettingsUI();updateSyncUI();toast('云端已清空');
+    Store.retire([...Store.entries.keys()]);Store.reset();byId('taxIncome').value='';
+    Store.accept(result.data,{});Store.syncStatus='synced';updateSyncUI();toast('云端已清空');
   } catch(e) {if (generation===Session.generation) toast(e.code==='SYNC_CONFLICT'?'请同步新记录后重新确认清空':e.message);}
   finally {if (generation===Session.generation) {Store.paused=false;byId('app').inert=false;}}
 };
