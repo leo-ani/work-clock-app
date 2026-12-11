@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f7f7ef">
 <meta name="color-scheme" content="light">
-<meta name="app-version" content="V6.4.19">
+<meta name="app-version" content="V6.4.20">
 <link rel="preconnect" href="https://api.leoani.dpdns.org" crossorigin>
 <meta name="api-base" content="https://api.leoani.dpdns.org/">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-o7iaCMjCNMaIrhGeq4gxJGE9nrm0n6W9YeoEyMHMEYU='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-2NoYp6F17/RIjBuLO5B2EzMqL+cF485trE5VeJIaBKs='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>工时记录助手</title>
 <style>
 :root{
@@ -1072,7 +1072,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
     <div class="form-group" id="compensationGroup" style="margin-top:16px;">
       <label>加班补偿类型</label>
       <div class="segmented-control" id="compensationRow">
-        <button data-comp="pay" class="active">折现计薪</button>
+        <button id="payOption" data-comp="pay" class="active">折现计薪</button>
         <button id="timeoffOption" data-comp="timeoff">调休补偿</button>
       </div>
     </div>
@@ -1199,7 +1199,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 <script>
 (function(){
 "use strict";
-const APP_VERSION = 'V6.4.19';
+const APP_VERSION = 'V6.4.20';
 // 暴露版本号，便于在控制台确认线上构建（window.__APP_VERSION__）
 try { window.__APP_VERSION__ = APP_VERSION; } catch (e) {}
 const SCHEMA_VERSION = 4;
@@ -2711,16 +2711,22 @@ document.addEventListener('keydown', event=>{
 });
 
 /* 打卡弹窗 */
+function defaultCompensation(kind) {
+  return Store.state.settings.mode === 'salary' && kind === 'weekend' ? 'timeoff' : 'pay';
+}
+function newClockRecord(date) {
+  const type = getAutoType(date);
+  const rest = type !== 'normal';
+  return {
+    shift: 'day', type, normal: rest ? 0 : 8, ot: rest ? 8 : 0,
+    leave: 'none', compensation: defaultCompensation(type), note: '', deductHours: 8
+  };
+}
 byId('addRecordBtn').onclick = () => {
   const rec = Store.state.records[selectedDate];
-  const autoType = getAutoType(selectedDate);
-  const isRest = autoType === 'weekend' || autoType === 'holiday';
-  
-  let baseDraft = rec ? { ...rec } : { shift: 'day', type: autoType, normal: isRest ? 0 : 8, ot: isRest ? 8 : 0, leave: 'none', compensation: 'pay', note: '', deductHours: 8 };
-  
   draftOrigin = {date:selectedDate, epoch:Store.base?.epoch,
     recordTime:rec?.updatedAt, deleteTime:Store.deleted[selectedDate]};
-  draft = baseDraft;
+  draft = rec ? { ...rec } : newClockRecord(selectedDate);
   byId('modalDate').textContent = selectedDate;
   syncClockUI();
   openModal(byId('clockModal'));
@@ -2735,11 +2741,16 @@ byId('quickPunchBtn').onclick = () => {
       : `${round1(num(prev.normal) + num(prev.ot))}h${(prev.note || '').trim() ? ' + 备注' : ''}`;
     if (!confirm(`${selectedDate} 已有记录（${desc}），一键打卡会覆盖它。\n如需调整工时，请用「编辑工时」。继续覆盖？`)) return;
   }
-  const autoType = getAutoType(selectedDate);
-  const isRest = autoType === 'weekend' || autoType === 'holiday';
-  Store.mutate(s => {const stamp=nextEditTime(selectedDate); delete s.deleted[selectedDate]; s.records[selectedDate]={
-    shift: 'day', type: autoType, normal: isRest ? 0 : 8, ot: isRest ? 8 : 0, leave: 'none', compensation: 'pay', note: '', deductHours: 8, updatedAt:stamp
-  };});
+  const record = newClockRecord(selectedDate);
+  if (Store.state.settings.mode === 'salary' && record.type === 'weekend' &&
+      prev?.leave === 'none' && workKind(prev, selectedDate) === 'weekend') {
+    record.compensation = prev.compensation === 'timeoff' ? 'timeoff' : 'pay';
+  }
+  Store.mutate(s => {
+    const stamp = nextEditTime(selectedDate);
+    delete s.deleted[selectedDate];
+    s.records[selectedDate] = { ...record, updatedAt: stamp };
+  });
   showSaveResult();
 };
 
@@ -2804,6 +2815,8 @@ function syncClockUI() {
   const eligible=kind!=='normal' && draft.leave==='none';
   if (!eligible) draft.compensation='pay';
   byId('compensationGroup').classList.toggle('hidden',!eligible);
+  byId('payOption').textContent = Store.state.settings.mode === 'salary' && kind === 'weekend'
+    ? '按时薪计薪' : '折现计薪';
   byId('timeoffOption').textContent=kind==='holiday'?'计薪并记调休':'调休补偿';
   byId('valNormal').textContent = draft.normal.toFixed(1) + ' H';
   byId('valOt').textContent = draft.ot.toFixed(1) + ' H';
@@ -2837,8 +2850,13 @@ byId('shiftRow').onclick = e => { if(e.target.dataset.shift) { draft.shift = e.t
 
 byId('typeRow').onclick = e => {
   if(e.target.dataset.type) {
+    const oldKind = workKind(draft, selectedDate);
     const oldType = draft.type;
     draft.type = e.target.dataset.type;
+    const kind = workKind(draft, selectedDate);
+    if (Store.state.settings.mode === 'salary' && kind !== oldKind) {
+      draft.compensation = defaultCompensation(kind);
+    }
     const oldIsRest = oldType === 'weekend' || oldType === 'holiday';
     const newIsRest = draft.type === 'weekend' || draft.type === 'holiday';
     
@@ -2854,7 +2872,13 @@ byId('typeRow').onclick = e => {
 };
 
 byId('compensationRow').onclick = e => { if(e.target.dataset.comp) { draft.compensation = e.target.dataset.comp; syncClockUI(); } };
-byId('leaveRow').onclick = e => { if(e.target.dataset.leave) { draft.leave = e.target.dataset.leave; syncClockUI(); } };
+byId('leaveRow').onclick = e => {
+  const leave = e.target.dataset.leave;
+  if (!leave || leave === draft.leave) return;
+  draft.leave = leave;
+  if (leave === 'none') draft.compensation = defaultCompensation(workKind(draft, selectedDate));
+  syncClockUI();
+};
 
 /* 专项扣除渲染与交互 */
 function updateDeductionSummary() {
