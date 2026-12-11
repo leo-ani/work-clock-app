@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f7f7ef">
 <meta name="color-scheme" content="light">
-<meta name="app-version" content="V6.4.13">
+<meta name="app-version" content="V6.4.14">
 <link rel="preconnect" href="https://api.leoani.dpdns.org" crossorigin>
 <meta name="api-base" content="https://api.leoani.dpdns.org/">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-yNiP5rFl7G6n6c7JoJTSlg9f1RvlqOU+giygcyNi6Eo='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-R9aa5hRsX/NdByNX3JFZ2IhxQpfnIC8bdGmgx2pDQoQ='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>工时记录助手</title>
 <style>
 :root{
@@ -409,7 +409,7 @@ body{background:var(--sys-bg);}
 #goToday{color:var(--brand);background:var(--sys-surface);border-radius:16px;padding:6px 10px;}
 .remember-option{display:flex;align-items:center;gap:8px;margin:8px 0;color:var(--sys-text);font-size:14px;cursor:pointer;}
 .remember-option input{width:18px;height:18px;accent-color:var(--brand);}
-.remember-option[hidden]{display:none;}
+.remember-option[hidden], #referenceTierGroup[hidden]{display:none;}
 
 /* 同一个内容区在窄屏按操作顺序排列，宽屏并排呈现。 */
 :root {
@@ -910,11 +910,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
               <div class="form-group"><label for="inPerformance">绩效 / 奖金 / 津贴</label><div class="input-wrap"><span class="prefix">¥</span><input type="number" id="inPerformance" step="100" min="0" max="500000" inputmode="decimal"></div></div>
               <div class="form-group"><label for="inSalaryDays">月计薪天数</label><div class="input-wrap"><input type="number" id="inSalaryDays" step="0.25" min="1" max="31"><span class="suffix">天</span></div></div>
             </div>
-            <h3 class="settings-field-label salary-common-label">五险一金</h3><div class="form-group"><label for="regionPlan">缴费方案</label><select class="settings-select" id="regionPlan"><option value="custom">通用 · 自定义</option><option value="sz">深圳企业职工 · 2026年9–12月</option></select></div><div id="genericPlan"><details class="contribution-caption"><summary>常见个人比例参考</summary><p>企业职工养老常见为 8%，医保一档常见为 2%；失业按当地费率，公积金常见为 5%–12%。工伤和生育由单位缴纳。按工资单在个税页调整个人比例。</p></details>
-            <div class="form-group">
+            <h3 class="settings-field-label salary-common-label">五险一金</h3><div class="form-group"><label for="regionPlan">缴费方案</label><select class="settings-select" id="regionPlan"><optgroup label="通用测算"><option value="custom">按税前工资测算</option><option value="floor">按社保基数下限测算</option><option value="ceiling">按社保基数上限测算</option><option value="reference">按当地月基准选档</option></optgroup><optgroup label="城市方案"><option value="sz">深圳企业职工 · 2026年9–12月</option></optgroup></select></div><div id="genericPlan"><details class="contribution-caption"><summary>常见个人比例参考</summary><p>企业职工养老常见为 8%，医保一档常见为 2%；失业按当地费率，公积金常见为 5%–12%。工伤和生育由单位缴纳。按工资单在个税页调整个人比例。</p></details>
+            <div class="form-group" id="referenceTierGroup">
               <label for="socialTier">社保缴费基数档位</label>
               <select class="settings-select" id="socialTier">
-                <option value="income">按税前收入估算</option>
                 <option value="60">当地基准的 60%</option>
                 <option value="100">当地基准的 100%</option>
                 <option value="200">当地基准的 200%</option>
@@ -1209,7 +1208,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 <script>
 (function(){
 "use strict";
-const APP_VERSION = 'V6.4.13';
+const APP_VERSION = 'V6.4.14';
 // 暴露版本号，便于在控制台确认线上构建（window.__APP_VERSION__）
 try { window.__APP_VERSION__ = APP_VERSION; } catch (e) {}
 const SCHEMA_VERSION = 4;
@@ -1436,7 +1435,7 @@ function normalizeShenzhen(raw = {}) {
 
 function normalizeContributionPlan(raw) {
   const tier = raw?.tier;
-  const plan = { tier: ['60','100','200','300'].includes(tier) ? tier : 'income' };
+  const plan = { tier: ['floor','ceiling','60','100','200','300'].includes(tier) ? tier : 'income' };
   for (const field of ['reference','floor','ceiling','fundBase']) {
     const amount = raw?.[field];
     plan[field] = typeof amount === 'number' && Number.isFinite(amount)
@@ -3026,7 +3025,10 @@ function contributionEstimate(gross, rates, settings, period) {
     const plan = settings.contributionPlan;
     if (plan.floor && plan.ceiling && plan.floor > plan.ceiling)
       return { error: '社保基数下限不能高于上限' };
-    if (plan.tier !== 'income') {
+    if (plan.tier==='floor' || plan.tier==='ceiling') {
+      socialBase=plan[plan.tier];
+      if (!socialBase) return {error:plan.tier==='floor'?'请填写社保基数下限':'请填写社保基数上限'};
+    } else if (plan.tier !== 'income') {
       if (!plan.reference) return { error: '请在薪资测算中填写当地月缴费基准' };
       socialBase = plan.reference * Number(plan.tier) / 100;
     }
@@ -3059,14 +3061,16 @@ const szFields = {'szLocal': 'local', 'szSecond': 'second', 'szWage': 'wage', 's
 function syncContributionUI() {
   const plan = Store.state.settings.contributionPlan;
   const sz=normalizeShenzhen(plan.sz), active=sz.enabled && Store.state.settings.mode==='salary';
-  byId('regionPlan').value=sz.enabled?'sz':'custom';
+  const reference=['60','100','200','300'].includes(plan.tier);
+  byId('regionPlan').value=sz.enabled?'sz':reference?'reference':plan.tier==='income'?'custom':plan.tier;
+  byId('referenceTierGroup').hidden=!reference;
   byId('genericPlan').classList.toggle('hidden',sz.enabled);
   byId('szPlan').classList.toggle('hidden',!sz.enabled);
   byId('customTaxRates').classList.toggle('hidden',active);
   byId('taxSzHint').classList.toggle('hidden',!active);
   for (const [id,key] of Object.entries(szFields)) setIfIdle(id,typeof sz[key]==='boolean'?Number(sz[key]):sz[key]||'');
   byId('socialTier').value = plan.tier;
-  byId('tierReferenceRow').classList.toggle('hidden', plan.tier === 'income');
+  byId('tierReferenceRow').classList.toggle('hidden', !reference);
   for (const [id, key] of Object.entries(contributionFields)) setIfIdle(id, plan[key] || '');
   renderContributionPreview();
 }
@@ -3081,9 +3085,17 @@ function saveContributionField(key, value) {
   calcTax();
 }
 
-byId('regionPlan').addEventListener('change', e => saveContributionField('sz',{
-  ...normalizeShenzhen(Store.state.settings.contributionPlan.sz),enabled:e.target.value==='sz'
-}));
+byId('regionPlan').addEventListener('change', e => {
+  const s=Store.state.settings, plan=s.contributionPlan, choice=e.target.value;
+  if (s.mode!=='salary') return;
+  let tier=plan.tier;
+  if (choice==='reference') tier=['60','100','200','300'].includes(tier)?tier:'100';
+  else if (choice!=='sz') tier=choice==='custom'?'income':choice;
+  s.contributionPlan=normalizeContributionPlan({...plan,tier,sz:{...normalizeShenzhen(plan.sz),enabled:choice==='sz'}});
+  Store.scheduleSave(true);
+  syncContributionUI();
+  calcTax();
+});
 for (const [id,key] of Object.entries(szFields)) {
   byId(id).addEventListener('change',e=>{
     const el=e.target, previous=normalizeShenzhen(Store.state.settings.contributionPlan.sz);
