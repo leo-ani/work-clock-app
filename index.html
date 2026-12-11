@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f7f7ef">
 <meta name="color-scheme" content="light">
-<meta name="app-version" content="V6.4.17">
+<meta name="app-version" content="V6.4.19">
 <link rel="preconnect" href="https://api.leoani.dpdns.org" crossorigin>
 <meta name="api-base" content="https://api.leoani.dpdns.org/">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-6XKG7+syuRcFZ0Gr64dRJ4+g3K6YRKVnCeLnbc8kvWw='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-o7iaCMjCNMaIrhGeq4gxJGE9nrm0n6W9YeoEyMHMEYU='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>工时记录助手</title>
 <style>
 :root{
@@ -882,9 +882,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
           </div>
           <div id="hourlyForm">
             <div class="settings-field-label">小时工参数</div>
-            <div class="salary-fields-grid">
+            <div class="salary-fields-grid" id="hourlyHoursGrid">
               <div class="form-group"><label for="inNormal">日常时薪</label><div class="input-wrap"><span class="prefix">¥</span><input type="number" id="inNormal" step="0.5" min="0" max="1000" inputmode="decimal"></div></div>
               <div class="form-group"><label for="inHoliday">节假日时薪</label><div class="input-wrap"><span class="prefix">¥</span><input type="number" id="inHoliday" step="0.5" min="0" max="1000" inputmode="decimal"></div></div>
+              <div class="form-group" id="dailyHoursField"><label for="inSalaryHours">每日标准工时</label><div class="input-wrap"><input type="number" id="inSalaryHours" step="0.5" min="1" max="24"><span class="suffix">小时</span></div></div>
             </div>
           </div>
           <div id="salaryForm" class="hidden">
@@ -895,7 +896,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
                 <option value="monthly">固定整月发放</option>
               </select>
             </div>
-            <div class="salary-fields-grid">
+            <div class="salary-fields-grid" id="salaryHoursGrid">
               <div class="form-group"><label for="inBaseSalary">基本工资 (元/月)</label><div class="input-wrap"><span class="prefix">¥</span><input type="number" id="inBaseSalary" step="100" min="0" max="500000" inputmode="decimal"></div></div>
               <div class="form-group"><label for="inPerformance">绩效 / 奖金 / 津贴</label><div class="input-wrap"><span class="prefix">¥</span><input type="number" id="inPerformance" step="100" min="0" max="500000" inputmode="decimal"></div></div>
               <div class="form-group"><label for="inSalaryDays">月计薪天数</label><div class="input-wrap"><input type="number" id="inSalaryDays" step="0.25" min="1" max="31"><span class="suffix">天</span></div></div>
@@ -924,8 +925,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
  <details id="feeEditor"><summary>自定义各险种参数</summary>
  <div class="salary-fields-grid"><div class="form-group"><label for="feeKind">险种</label><select id="feeKind" class="settings-select"><option value="0">养老</option><option value="1">医疗</option><option value="2">失业</option><option value="3">工伤</option><option value="4">生育</option><option value="5">公积金</option></select></div><div class="form-group"><label for="feebase">实际缴费基数（元）</label><input id="feebase" type="number" inputmode="decimal" min="0" max="10000000" step="0.01"></div><div class="form-group"><label for="feepr">个人比例（%）</label><input id="feepr" type="number" inputmode="decimal" min="0" max="100" step="0.01"></div><div class="form-group"><label for="feeer">单位比例（%）</label><input id="feeer" type="number" inputmode="decimal" min="0" max="100" step="0.01"></div><div class="form-group"><label for="feeextra">个人固定附加额（元/月）</label><input id="feeextra" type="number" inputmode="decimal" min="0" max="10000" step="0.01"></div></div><p class="contribution-caption">修改仅用于本方案。清空单项可恢复默认值。</p><button type="button" id="feeReset">恢复本险种默认值</button></details><div id="szBreakdown"></div><p class="contribution-preview" id="salaryContributions" aria-live="polite"></p>
           </div>
-          <div class="settings-field-label salary-common-label">通用工时参数</div>
-          <div class="form-group"><label for="inSalaryHours">每日工时</label><div class="input-wrap"><input type="number" id="inSalaryHours" step="0.5" min="1" max="24"><span class="suffix">小时</span></div></div>
           <p class="salary-settings-footnote">参数修改后自动保存，并同步用于工时记录、收入统计和个税测算。</p>
           </section>
         </div>
@@ -1070,11 +1069,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
       </div>
     </div>
     
-    <div class="form-group" style="margin-top:16px;">
+    <div class="form-group" id="compensationGroup" style="margin-top:16px;">
       <label>加班补偿类型</label>
       <div class="segmented-control" id="compensationRow">
         <button data-comp="pay" class="active">折现计薪</button>
-        <button data-comp="timeoff">调休补偿</button>
+        <button id="timeoffOption" data-comp="timeoff">调休补偿</button>
       </div>
     </div>
     <div class="form-group">
@@ -1200,7 +1199,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 <script>
 (function(){
 "use strict";
-const APP_VERSION = 'V6.4.17';
+const APP_VERSION = 'V6.4.19';
 // 暴露版本号，便于在控制台确认线上构建（window.__APP_VERSION__）
 try { window.__APP_VERSION__ = APP_VERSION; } catch (e) {}
 const SCHEMA_VERSION = 4;
@@ -1355,6 +1354,9 @@ function workKind(rec,key) {
   if (auto==='weekend' || (rec.type==='weekend' && !Holiday.isWorkday(key))) return 'weekend';
   return 'normal';
 }
+function earnsTimeoff(rec,key) {
+  return rec.compensation==='timeoff' && rec.leave==='none' && workKind(rec,key)!=='normal';
+}
 function createIncomeEngine(settings) {
   const mode = settings.mode === 'salary' ? 'salary' : 'hourly';
   const totalFixed = num(settings.baseSalary) + num(settings.performance);
@@ -1373,7 +1375,7 @@ function createIncomeEngine(settings) {
     const kind=workKind(rec,key);
     if (kind==='holiday') return (normal+ot)*rateOf('holiday');
     if (kind==='weekend') return rec.compensation==='timeoff' ? 0 : (normal+ot)*rateOf('weekend');
-    const paidOt=rec.compensation==='timeoff' ? 0 : ot;
+    const paidOt=ot;
     // 月薪制「固定整月发放」：正班工时已由整月底薪覆盖，这里只计加班差额。
     // 原实现在此又按小时发一遍正班工资，再叠加整月底薪，等于发放约 2 倍。
     if (mode === 'salary' && settings.salaryFixedMode === 'monthly') return paidOt * rateOf('ot');
@@ -2248,10 +2250,7 @@ function aggregateMonth(year, month, records, settings) {
   let maxDailyIncome = 0;
   for (const key in records) {
     const rec = records[key];
-    if (rec.compensation==='timeoff' && rec.leave==='none') {
-      const kind=workKind(rec,key);
-      if (kind!=='holiday') timeoffEarned+=num(rec.ot)+(kind==='weekend'?num(rec.normal):0);
-    }
+    if (earnsTimeoff(rec,key)) timeoffEarned+=num(rec.normal)+num(rec.ot);
     if (rec.leave === 'timeoff') timeoffUsed += num(rec.deductHours ?? 8);
     if (!key.startsWith(prefix)) continue;
     const d = parseDateKey(key);
@@ -2378,7 +2377,7 @@ function renderCalendar(s, todayKey) {
     if (isMuted) sub = '';
     else if (rec) {
       if (rec.leave && rec.leave !== 'none') { sub = '休假'; subCls += ' is-leave'; }
-      else { sub = round1(num(rec.normal) + num(rec.ot)) + 'h'; if (rec.compensation === 'timeoff') sub += '(调)'; }
+      else { sub = round1(num(rec.normal) + num(rec.ot)) + 'h'; if (earnsTimeoff(rec,key)) sub += '(调)'; }
     } else if (Holiday.isWorkday(key)) { sub = '班'; subCls += ' is-work'; }
     else if (Holiday.isHoliday(key)) { sub = Holiday.name(key); subCls += ' is-holiday'; }
     else { sub = SolarTerm.get(d.getFullYear(), d.getMonth() + 1, d.getDate()) || Lunar.label(d); }
@@ -2543,7 +2542,7 @@ function renderSelectedDay(sum, today) {
       <div class="detail-header">
         <div><div class="detail-caption">当日预估收入</div>
         <div style="margin-top:8px;">
-          <span class="badge green">${selectedRec.compensation==='timeoff'?'调休':'计薪'}</span>
+          <span class="badge green">${earnsTimeoff(selectedRec,selectedDate)?(workKind(selectedRec,selectedDate)==='holiday'?'计薪并记调休':'调休'):'计薪'}</span>
           <span class="badge">${TYPE_NAMES[selectedRec.type] || '正班'}</span>
           <span class="badge">${SHIFT_NAMES[selectedRec.shift] || '白班'}</span>
           ${selectedRec.leave !== 'none' ? `<span class="badge red">${LEAVE_NAMES[selectedRec.leave] || '请假'}</span>` : ''}
@@ -2772,9 +2771,7 @@ byId('clockSaveBtn').onclick = () => {
   draft.note = byId('noteInput').value.slice(0, 500);
   
   if (draft.leave==='none' && draft.normal+draft.ot>24) {toast('正班与加班合计不能超过 24 小时');return;}
-  if (draft.leave==='none' && draft.compensation==='timeoff' && workKind(draft,selectedDate)==='holiday') {
-    toast('法定节假日请选择折现计薪');return;
-  }
+  if (!earnsTimeoff(draft,selectedDate)) draft.compensation='pay';
   if (draft.leave === 'timeoff') {
     draft.deductHours = clamp(byId('timeoffDeduct').value, 0, 24, 8);
   }
@@ -2803,6 +2800,11 @@ byId('clockSaveBtn').onclick = () => {
 byId('noteInput').addEventListener('input',e=>{draft.note=e.target.value;});
 byId('timeoffDeduct').addEventListener('input',e=>{draft.deductHours=clamp(e.target.value,0,24,8);});
 function syncClockUI() {
+  const kind=workKind(draft,selectedDate);
+  const eligible=kind!=='normal' && draft.leave==='none';
+  if (!eligible) draft.compensation='pay';
+  byId('compensationGroup').classList.toggle('hidden',!eligible);
+  byId('timeoffOption').textContent=kind==='holiday'?'计薪并记调休':'调休补偿';
   byId('valNormal').textContent = draft.normal.toFixed(1) + ' H';
   byId('valOt').textContent = draft.ot.toFixed(1) + ' H';
   byId('noteInput').value = draft.note;
@@ -3413,6 +3415,9 @@ function fillTaxIncomeIfEmpty(summary) {
 function syncCalcSalaryUI() {
   const s = Store.state.settings;
   const isSalary = s.mode === 'salary';
+  const hoursGrid=byId(isSalary?'salaryHoursGrid':'hourlyHoursGrid');
+  const field=byId('dailyHoursField');
+  if (field.parentElement!==hoursGrid) hoursGrid.appendChild(field);
   byId('hourlyForm').classList.toggle('hidden', isSalary);
   byId('salaryForm').classList.toggle('hidden', !isSalary);
   byId('calcHourlyFromMonthly').classList.toggle('hidden', !isSalary);
@@ -3570,7 +3575,7 @@ byId('exportCsvBtn').onclick=()=>{
   const lines=[['日期','班次','正班','加班','调休补偿','休假类型','调休扣除小时','备注'].map(v=>csvCell(v)).join(',')];
   for (const k of Object.keys(Store.state.records).sort()) {
     const r=Store.state.records[k];
-    lines.push([k,r.shift,r.normal,r.ot,r.compensation==='timeoff'?'是':'否',LEAVE_NAMES[r.leave] || '无',r.leave==='timeoff'?r.deductHours:0,r.note].map((v,i)=>csvCell(v,i===7)).join(','));
+    lines.push([k,r.shift,r.normal,r.ot,earnsTimeoff(r,k)?'是':'否',LEAVE_NAMES[r.leave] || '无',r.leave==='timeoff'?r.deductHours:0,r.note].map((v,i)=>csvCell(v,i===7)).join(','));
   }
   downloadFile('worktime_'+formatDateKey(new Date())+'.csv','\ufeff'+lines.join('\r\n'),'text/csv;charset=utf-8');
   closeModal(byId('exportModal'));
