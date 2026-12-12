@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f7f7ef">
 <meta name="color-scheme" content="light">
-<meta name="app-version" content="V6.4.20">
+<meta name="app-version" content="V6.4.21">
 <link rel="preconnect" href="https://api.leoani.dpdns.org" crossorigin>
 <meta name="api-base" content="https://api.leoani.dpdns.org/">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-2NoYp6F17/RIjBuLO5B2EzMqL+cF485trE5VeJIaBKs='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-nVhMaTq7n4cQQmh/jrIIS+b+nSUrv0PKfMxFjjHTRXU='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>工时记录助手</title>
 <style>
 :root{
@@ -616,7 +616,14 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
   .day-panel #detailArea {margin-top:12px;}
 }
 
-.fees{width:100%;border-collapse:collapse;font-size:.8rem;font-variant-numeric:tabular-nums}.fees td,.fees th{text-align:right;padding:6px 2px;border-bottom:1px solid var(--sys-border)}.fees th:first-child{text-align:left}.fees small{display:block;color:var(--sys-text-sec)}.fees caption{text-align:left;font-weight:bold;margin:8px 0}</style>
+.fees{width:100%;border-collapse:collapse;font-size:.8rem;font-variant-numeric:tabular-nums}.fees td,.fees th{text-align:right;padding:6px 2px;border-bottom:1px solid var(--sys-border)}.fees th:first-child{text-align:left}.fees small{display:block;color:var(--sys-text-sec)}.fees caption{text-align:left;font-weight:bold;margin:8px 0}#openPayroll {grid-column:1/-1;}
+.payroll-context {padding:16px;margin:14px 0;}
+.payroll-context .form-group {margin:0;}
+.income-source {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;color:var(--sys-text-sec);font-size:13px;}
+.income-source button {color:var(--brand);background:none;border:0;text-decoration:underline;padding:5px;}
+.payroll-switch button {min-height:44px;}
+#calcFees [hidden], #resetTaxGross[hidden] {display:none;}
+</style>
 </head>
 <body>
 
@@ -780,17 +787,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 
         <h2 class="section-title">薪资与税务</h2>
         <div class="tool-cards">
-        <button class="tool-card tool-card-primary" type="button" data-open-tool="salary">
+        <button class="tool-card tool-card-primary" type="button" id="openPayroll">
           <span class="tool-icon tool-icon-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="5" width="18.4" height="14" rx="2.5"/><path d="M3 9h18M7 15h3"/><path d="M16.5 12.5v4m-2-2h4"/></svg></span>
-          <span class="tool-card-copy"><strong>薪资测算</strong><small>小时工、月薪制、日薪与月薪换算</small></span>
+          <span class="tool-card-copy"><strong>工资测算</strong><small>从工时收入到五险一金、个税和到手工资</small></span>
           <span class="tool-card-arrow">›</span>
         </button>
-        <button class="tool-card" type="button" data-open-tool="tax">
-          <span class="tool-icon tool-icon-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5h14a2 2 0 0 1 2 2v15H3v-15a2 2 0 0 1 2-2Z"/><path d="M7 8h10M7 12h3m4 0h3M7 16h3m4 0h3"/></svg></span>
-          <span class="tool-card-copy"><strong>个税计算</strong><small>五险一金、专项附加扣除、税后收入</small></span>
-          <span class="tool-card-arrow">›</span>
-        </button>
-
         </div><h2 class="section-title">日常计算</h2>
         <button class="tool-card" type="button" id="fabCalc">
           <span class="tool-icon tool-icon-orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2.5"/><path d="M8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 18h.01M12 18h.01M16 18h.01"/></svg></span>
@@ -798,19 +799,26 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
           <span class="tool-card-arrow">›</span>
         </button>
 
-        <div class="tool-tip"><span class="tool-tip-dot"></span>薪资模式、时薪和底薪可在「薪资测算」中直接调整，修改后自动同步到记录与统计。</div>
+
       </section>
 
       <section class="calc-detail hidden" id="calcDetail">
         <div class="calc-detail-heading">
           <button type="button" class="calc-back" id="calcBackBtn" aria-label="返回工具中心"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false"><path d="M10.5 3 5.5 8l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>工具中心</span></button>
-          <h1 class="calc-detail-title" id="calcPageTitle">薪资测算</h1>
+          <h1 class="calc-detail-title" id="calcPageTitle">工资测算</h1>
         </div>
 
+      <div class="payroll-context settings-card">
+        <div class="salary-fields-grid"><div class="form-group"><label for="taxPeriod">核算月份</label><input type="month" id="taxPeriod"></div>
+        <div class="form-group"><label for="taxIncome">当月税前收入（元）</label><div class="input-wrap"><span class="prefix">¥</span><input type="number" id="taxIncome" value="0" step="0.01" min="0" max="10000000" inputmode="decimal" placeholder="自动读取本月收入"></div></div></div>
+        <div class="income-source"><span id="incomeSource"></span><button type="button" id="resetTaxGross" hidden>恢复按工时计算</button></div>
+      </div>
+      <div class="segmented-control payroll-switch" role="group" aria-label="工资测算内容">
+        <button type="button" data-payroll-panel="calcSalary" aria-controls="calcSalary" aria-pressed="true" class="active">计薪设置</button>
+        <button type="button" data-payroll-panel="calcFees" aria-controls="calcFees" aria-pressed="false">五险一金</button>
+        <button type="button" data-payroll-panel="calcTax" aria-controls="calcTax" aria-pressed="false">个税与到手</button>
+      </div>
       <div class="calc-panel" id="calcTax">
-        <div class="form-group"><label for="taxPeriod">估算月份</label><input type="month" id="taxPeriod"></div>
-        <div class="form-group"><label>税前月收入 (元)</label><div class="input-wrap"><span class="prefix">¥</span><input type="number" id="taxIncome" value="0" step="100" min="0" max="10000000" inputmode="decimal" placeholder="自动读取本月收入"></div></div>
-        
         <div class="settings-card" style="margin-bottom:20px;">
           <label class="settings-row" style="cursor:pointer;">
             <span class="label">按实际累计数据估算预扣税（关闭时按单月简算）</span>
@@ -821,7 +829,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
           <div class="form-group"><label for="taxPriorBase">截至上月累计收入扣除专项等后的余额（尚未减基本减除费用，元）</label><input id="taxPriorBase" type="number" step="0.01" placeholder="无则填 0"></div>
           <div class="form-group"><label for="taxPriorPaid">截至上月实际已预扣税额（元）</label><input id="taxPriorPaid" type="number" step="0.01" min="0" placeholder="无则填 0"></div>
           <div class="form-group"><label for="taxMonths">本单位本年累计任职月数（含本月）</label><input id="taxMonths" type="number" min="1" max="12"></div>
-          <small>一般居民工资薪金估算。输入按月份保存，社保按填入的比例估算。</small>
+          <small>一般居民工资薪金估算。累计数据按月份保存。</small>
         </div>
 
         <div class="form-group">
@@ -832,20 +840,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
           <div class="deduction-list collapsed" id="taxSpecialList"></div>
         </div>
 
-        <p id="taxSzHint" class="hidden contribution-caption">采用薪资测算页的城市方案，仅个人缴费计入扣除。</p><div class="form-group" id="customTaxRates">
-          <button type="button" class="deduction-toggle" id="insuranceToggle" aria-expanded="false">
-            <span>五险一金比例 (%)</span>
-            <span class="deduction-toggle-meta"><span class="chev">▾</span></span>
-          </button>
-          <div class="deduction-list collapsed" id="insuranceList" style="padding-top:8px;">
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-              <div class="input-wrap"><span class="prefix">养老</span><input type="number" id="taxPension" value="0" min="0" max="50" step="0.01" inputmode="decimal" style="text-align:right"><span class="suffix">%</span></div>
-              <div class="input-wrap"><span class="prefix">医疗</span><input type="number" id="taxMedical" value="0" min="0" max="50" step="0.01" inputmode="decimal" style="text-align:right"><span class="suffix">%</span></div>
-              <div class="input-wrap"><span class="prefix">失业</span><input type="number" id="taxUnemployment" value="0" min="0" max="50" step="0.01" inputmode="decimal" style="text-align:right"><span class="suffix">%</span></div>
-              <div class="input-wrap"><span class="prefix">公积金</span><input type="number" id="taxFund" value="0" min="0" max="50" step="0.01" inputmode="decimal" style="text-align:right"><span class="suffix">%</span></div>
-            </div>
-          </div>
-        </div>
         <div class="card" style="margin:0 0 16px;padding:16px;background:var(--sys-bg);box-shadow:none;border:0.5px solid var(--sys-border);">
           <div class="detail-row"><span class="detail-label">税前收入</span><span class="detail-value" id="dtGross">¥0</span></div>
           <div class="detail-row"><span class="detail-label">个人五险一金</span><span class="detail-value" id="dtInsurance">¥0</span></div>
@@ -860,15 +854,15 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
         </div>
       </div>
 
-        <div class="calc-panel" id="calcSalary">
+        <div class="calc-panel active" id="calcSalary">
           <div class="salary-result-intro">
-            <h2>薪资测算结果</h2>
-            <p>按当前薪资参数估算。修改费率后，历史月份的预估收入也会重新计算。</p>
+            <h2>标准薪资换算</h2>
+            <p>按标准工时和计薪天数换算；当月收入按出勤与加班记录核算。修改计薪参数也会影响历史月份的估算。</p>
           </div>
           <div class="salary-result-card">
-            <div class="salary-result-item"><span class="stat-box-lbl">预计日薪</span><strong id="salaryDaily">¥0</strong></div>
+            <div class="salary-result-item"><span class="stat-box-lbl">标准日薪</span><strong id="salaryDaily">¥0</strong></div>
             <div class="salary-result-divider"></div>
-            <div class="salary-result-item"><span class="stat-box-lbl">预计月薪</span><strong id="salaryMonthly">¥0</strong></div>
+            <div class="salary-result-item"><span class="stat-box-lbl">标准月薪</span><strong id="salaryMonthly">¥0</strong></div>
             <div class="hidden salary-hourly-result" id="calcHourlyFromMonthly"><span class="stat-box-lbl">折算时薪</span><strong id="salaryHourly">¥0</strong></div>
           </div>
           <section class="settings-card salary-settings-card salary-settings-section" aria-labelledby="salarySettingsTitle">
@@ -901,7 +895,16 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
               <div class="form-group"><label for="inPerformance">绩效 / 奖金 / 津贴</label><div class="input-wrap"><span class="prefix">¥</span><input type="number" id="inPerformance" step="100" min="0" max="500000" inputmode="decimal"></div></div>
               <div class="form-group"><label for="inSalaryDays">月计薪天数</label><div class="input-wrap"><input type="number" id="inSalaryDays" step="0.25" min="1" max="31"><span class="suffix">天</span></div></div>
             </div>
-            <h3 class="settings-field-label salary-common-label">五险一金</h3><div class="form-group"><label for="regionPlan">缴费方案</label><select class="settings-select" id="regionPlan"><optgroup label="其他城市 · 通用测算"><option value="custom">按税前工资测算</option><option value="floor">按社保基数下限测算</option><option value="ceiling">按社保基数上限测算</option><option value="reference">按当地月基准选档</option></optgroup><optgroup label="城市方案"><option value="bj">北京企业职工 · 2026年第四季度参考</option><option value="sh">上海企业职工 · 2026年第四季度参考</option><option value="gz">广州企业职工 · 2026年第四季度参考</option><option value="cd">成都企业职工 · 2026年第四季度参考</option><option value="sz">深圳企业职工 · 2026年9–12月</option></optgroup></select></div><div id="genericPlan"><details class="contribution-caption"><summary>常见个人比例参考</summary><p>企业职工养老常见为 8%，医保一档常见为 2%；失业按当地费率，公积金常见为 5%–12%。工伤和生育由单位缴纳。按工资单在个税页调整个人比例。</p></details>
+          </div>
+          <p class="salary-settings-footnote">参数修改后自动保存，并同步用于工时记录、收入统计和个税测算。</p>
+          </section>
+        </div>
+        <div class="calc-panel" id="calcFees">
+          <div class="settings-card salary-settings-card"><div id="feePlanPicker" class="form-group"><label for="regionPlan">缴费方案</label><select class="settings-select" id="regionPlan"><optgroup label="其他城市 · 通用测算"><option value="custom">按税前工资测算</option><option value="floor">按社保基数下限测算</option><option value="ceiling">按社保基数上限测算</option><option value="reference">按当地月基准选档</option></optgroup><optgroup label="城市方案"><option value="bj">北京企业职工 · 2026年第四季度参考</option><option value="sh">上海企业职工 · 2026年第四季度参考</option><option value="gz">广州企业职工 · 2026年第四季度参考</option><option value="cd">成都企业职工 · 2026年第四季度参考</option><option value="sz">深圳企业职工 · 2026年9–12月</option></optgroup></select></div>
+          <div id="customTaxRates">
+          <h2 class="settings-field-label">个人缴费比例</h2>
+          <div class="salary-fields-grid"><div class="form-group"><label for="taxPension">养老</label><div class="input-wrap"><input type="number" id="taxPension" min="0" max="50" step="0.01" inputmode="decimal"><span class="suffix">%</span></div></div><div class="form-group"><label for="taxMedical">医疗</label><div class="input-wrap"><input type="number" id="taxMedical" min="0" max="50" step="0.01" inputmode="decimal"><span class="suffix">%</span></div></div><div class="form-group"><label for="taxUnemployment">失业</label><div class="input-wrap"><input type="number" id="taxUnemployment" min="0" max="50" step="0.01" inputmode="decimal"><span class="suffix">%</span></div></div><div class="form-group"><label for="taxFund">公积金</label><div class="input-wrap"><input type="number" id="taxFund" min="0" max="50" step="0.01" inputmode="decimal"><span class="suffix">%</span></div></div></div></div>
+          <div id="salaryFeePlan"><div id="genericPlan"><details class="contribution-caption"><summary>常见个人比例参考</summary><p>企业职工养老常见为 8%，医保一档常见为 2%；失业按当地费率，公积金常见为 5%–12%。工伤和生育由单位缴纳。</p></details>
             <div class="form-group" id="referenceTierGroup">
               <label for="socialTier">社保缴费基数档位</label>
               <select class="settings-select" id="socialTier">
@@ -918,15 +921,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
             </div>
             <div class="salary-fields-grid">
               <div class="form-group"><label for="salaryFundBase">公积金缴存基数</label><div class="input-wrap"><input id="salaryFundBase" type="number" min="0" max="10000000" step="0.01" inputmode="decimal" placeholder="默认同社保基数"><span class="suffix">元</span></div></div>
-              <div class="form-group"><label for="salaryFundRate">公积金个人比例</label><div class="input-wrap"><input id="salaryFundRate" type="number" min="0" max="50" step="0.01" inputmode="decimal"><span class="suffix">%</span></div></div>
             </div>
-            <p class="contribution-caption">档位用于估算，请按当地标准或工资单填写。社保个人比例可在「个税计算」中调整。</p>
+            <p class="contribution-caption">档位用于估算，请按当地标准或工资单填写。</p>
             </div><div id="szPlan" class="hidden"><div class="salary-fields-grid"><div class="form-group"><label for="szLocal">户籍</label><select class="settings-select" id="szLocal"><option value="0">非深户</option><option value="1">深户</option></select></div><div class="form-group"><label for="szSecond">职工医保</label><select class="settings-select" id="szSecond"><option value="0">一档</option><option value="1">二档</option></select></div><div class="form-group"><label for="szWage">社保申报月工资</label><div class="input-wrap"><input id="szWage" type="number" min="0" max="10000000.0" step="0.01" placeholder="留空按税前收入试算" inputmode="decimal"><span class="suffix">元</span></div></div></div><p class="contribution-caption">各险种基数随申报工资计算。需要调整公积金或工伤等单项时，展开下方「自定义各险种参数」。<a href="https://hsa.sz.gov.cn/gkmlpt/content/12/12567/post_12567884.html" target="_blank" rel="noopener">医保依据</a> · <a href="https://guangdong.chinatax.gov.cn/gdsw/ssfggds/2026-10/08/content_b40dcb7bf605411fbb12e0f81281dc6b.shtml" target="_blank" rel="noopener">养老依据</a></p></div><p id="cityBasis" class="contribution-caption"></p>
  <details id="feeEditor"><summary>自定义各险种参数</summary>
  <div class="salary-fields-grid"><div class="form-group"><label for="feeKind">险种</label><select id="feeKind" class="settings-select"><option value="0">养老</option><option value="1">医疗</option><option value="2">失业</option><option value="3">工伤</option><option value="4">生育</option><option value="5">公积金</option></select></div><div class="form-group"><label for="feebase">实际缴费基数（元）</label><input id="feebase" type="number" inputmode="decimal" min="0" max="10000000" step="0.01"></div><div class="form-group"><label for="feepr">个人比例（%）</label><input id="feepr" type="number" inputmode="decimal" min="0" max="100" step="0.01"></div><div class="form-group"><label for="feeer">单位比例（%）</label><input id="feeer" type="number" inputmode="decimal" min="0" max="100" step="0.01"></div><div class="form-group"><label for="feeextra">个人固定附加额（元/月）</label><input id="feeextra" type="number" inputmode="decimal" min="0" max="10000" step="0.01"></div></div><p class="contribution-caption">修改仅用于本方案。清空单项可恢复默认值。</p><button type="button" id="feeReset">恢复本险种默认值</button></details><div id="szBreakdown"></div><p class="contribution-preview" id="salaryContributions" aria-live="polite"></p>
-          </div>
-          <p class="salary-settings-footnote">参数修改后自动保存，并同步用于工时记录、收入统计和个税测算。</p>
-          </section>
+</div>
+          <p id="hourlyFeeTotal" class="contribution-preview"></p></div>
         </div>
       </section>
     </div>
@@ -1199,7 +1200,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 <script>
 (function(){
 "use strict";
-const APP_VERSION = 'V6.4.20';
+const APP_VERSION = 'V6.4.21';
 // 暴露版本号，便于在控制台确认线上构建（window.__APP_VERSION__）
 try { window.__APP_VERSION__ = APP_VERSION; } catch (e) {}
 const SCHEMA_VERSION = 4;
@@ -2584,19 +2585,25 @@ document.querySelectorAll('.tab-item').forEach(el => {
 });
 
 /* 工具入口与计算详情 */
-document.querySelectorAll('[data-open-tool]').forEach(el => {
-  el.addEventListener('click', () => {
-    const tabName = el.dataset.openTool;
-    byId('toolHome').classList.add('hidden');
-    byId('calcDetail').classList.remove('hidden');
-    const isTax=tabName==='tax';
-    byId('calcSalary').classList.toggle('active',!isTax);
-    byId('calcTax').classList.toggle('active',isTax);
-    byId('calcPageTitle').textContent=isTax?'个税计算':'薪资测算';
-    if (isTax) {fillTaxIncomeIfEmpty();calcTax();}
-    byId('mainScroll').scrollTop = 0;
-  });
-});
+const payrollButtons = document.querySelectorAll('[data-payroll-panel]');
+function selectPayrollPanel(panel) {
+  for (const button of payrollButtons) {
+    const active = button.dataset.payrollPanel === panel;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+    byId(button.dataset.payrollPanel).classList.toggle('active', active);
+  }
+}
+for (const button of payrollButtons) {
+  button.onclick = () => selectPayrollPanel(button.dataset.payrollPanel);
+}
+byId('openPayroll').onclick = () => {
+  byId('toolHome').classList.add('hidden');
+  byId('calcDetail').classList.remove('hidden');
+  selectPayrollPanel('calcSalary');
+  syncSettingsUI();
+  byId('mainScroll').scrollTop = 0;
+};
 byId('calcBackBtn').addEventListener('click', () => {
   byId('calcDetail').classList.add('hidden');
   byId('toolHome').classList.remove('hidden');
@@ -2971,14 +2978,6 @@ function setIfIdle(id, value) {
   if (!el || document.activeElement === el) return;
   el.value = value;
 }
-function readInsuranceInputs() {
-  return {
-    pension: clamp(byId('taxPension').value, 0, 50, 0),
-    medical: clamp(byId('taxMedical').value, 0, 50, 0),
-    unemployment: clamp(byId('taxUnemployment').value, 0, 50, 0),
-    fund: clamp(byId('taxFund').value, 0, 50, 0),
-  };
-}
 const INSURANCE_KEYS = ['pension', 'medical', 'unemployment', 'fund'];
 const DEFAULT_SALARY_RATES = { pension: 8, medical: 2, unemployment: 0.5, fund: 5 };
 
@@ -3011,26 +3010,26 @@ function ensureInsuranceDefaults() {
   applyInsuranceForMode('salary');
 }
 
+const rateInputs = {taxPension:'pension', taxMedical:'medical', taxUnemployment:'unemployment', taxFund:'fund'};
 function syncInsuranceUI() {
-  const ins = Store.state.insurance || defaultInsurance();
-  setIfIdle('taxPension', ins.pension);
-  setIfIdle('taxMedical', ins.medical);
-  setIfIdle('taxUnemployment', ins.unemployment);
-  setIfIdle('taxFund', ins.fund);
-  setIfIdle('salaryFundRate', ins.fund);
-}
-function persistInsuranceInputs() {
-  const ins = readInsuranceInputs();
-  const cur = Store.state.insurance || defaultInsurance();
-  const changed = !(ins.pension === cur.pension && ins.medical === cur.medical
-    && ins.unemployment === cur.unemployment && ins.fund === cur.fund);
-  // 即使数值没变也要按当前模式刷新记忆（切模式后立刻改比例的场景）
-  if (Store.state.settings.mode === 'salary') {
-    Store.state.settings.insuranceSalary = Object.assign({}, ins);
+  const {insurance, settings} = Store.state;
+  const profile = settings.mode === 'salary' && settings.contributionPlan.cities?.profiles?.generic;
+  for (const [id,key] of Object.entries(rateInputs)) {
+    const override = profile?.[key === 'unemployment' ? 'job' : key]?.pr;
+    setIfIdle(id, override ?? insurance[key]);
   }
-  if (!changed) return;
-  Store.state.insurance = ins;
-  setIfIdle('salaryFundRate', ins.fund);
+}
+function saveInsuranceRate(id, input) {
+  const {settings, insurance} = Store.state;
+  const key = rateInputs[id];
+  const rate = clamp(input.value, 0, 50, 0);
+  if (settings.mode === 'salary') {
+    settings.insuranceSalary[key] = rate;
+    // Older backups can contain a per-plan override for the same personal rate.
+    const row = settings.contributionPlan.cities?.profiles?.generic?.[key === 'unemployment' ? 'job' : key];
+    if (row) delete row.pr;
+  }
+  insurance[key] = rate;
   Store.settingsDirty = true;
   Store.scheduleSave(true);
 }
@@ -3062,7 +3061,7 @@ function genericFeeBases(gross,plan) {
       socialBase=plan[plan.tier];
       if (!socialBase) return {error:plan.tier==='floor'?'请填写社保基数下限':'请填写社保基数上限'};
     } else if (plan.tier !== 'income') {
-      if (!plan.reference) return { error: '请在薪资测算中填写当地月缴费基准' };
+      if (!plan.reference) return { error: '请填写当地月缴费基准' };
       socialBase = plan.reference * Number(plan.tier) / 100;
     }
     socialBase = Math.min(plan.ceiling || Infinity, Math.max(plan.floor, socialBase));
@@ -3122,12 +3121,16 @@ function contributionEstimate(gross,rates,settings,period){
   return {items,total:pc/100,employer:ec/100};
 }
 
-function renderContributionPreview() {
+function renderContributionPreview(result) {
   const s = Store.state.settings;
-  if (s.mode !== 'salary') return;
-  const result = contributionEstimate(num(s.baseSalary) + num(s.performance), Store.state.insurance, s);
+  const hourly = s.mode !== 'salary';
+  byId('hourlyFeeTotal').hidden = !hourly;
+  if (hourly) {
+    byId('hourlyFeeTotal').textContent = '本月个人缴费 ' + fmt.money(result.total);
+    return;
+  }
   const plan=s.contributionPlan, id=feeProfile(plan), city=cityFees[id];
-  byId('cityBasis').innerHTML=city ? city.note+' 公积金比例按单位实际值调整。 <a target="_blank" rel="noopener" href="'+city.url+'">参数依据</a>' : id==='generic'?'个人社保比例可在个税页调整；单位比例请按工资单填写。':'';
+  byId('cityBasis').innerHTML=city ? city.note+' 公积金比例按单位实际值调整。 <a target="_blank" rel="noopener" href="'+city.url+'">参数依据</a>' : id==='generic'?'单位比例请按工资单填写。':'';
   if (result.error) {
     byId('szBreakdown').textContent='';byId('salaryContributions').textContent=result.error;
     byId('feeEditor').hidden=true;return;
@@ -3148,6 +3151,7 @@ function renderContributionPreview() {
 
 const szFields = {szLocal:'local',szSecond:'second',szWage:'wage'};
 function syncContributionUI() {
+  syncInsuranceUI();
   const plan = Store.state.settings.contributionPlan;
   const sz=normalizeShenzhen(plan.sz), active=sz.enabled && Store.state.settings.mode==='salary';
   const reference=['60','100','200','300'].includes(plan.tier);
@@ -3157,12 +3161,13 @@ function syncContributionUI() {
   byId('genericPlan').classList.toggle('hidden',!!city || sz.enabled);
   byId('szPlan').classList.toggle('hidden',!sz.enabled);
   byId('customTaxRates').classList.toggle('hidden',!!(active || (city && Store.state.settings.mode==='salary')));
-  byId('taxSzHint').classList.toggle('hidden',!(active || (city && Store.state.settings.mode==='salary')));
+  const hourly = Store.state.settings.mode !== 'salary';
+  byId('feePlanPicker').hidden = hourly;
+  byId('salaryFeePlan').hidden = hourly;
   for (const [id,key] of Object.entries(szFields)) setIfIdle(id,typeof sz[key]==='boolean'?Number(sz[key]):sz[key]||'');
   byId('socialTier').value = plan.tier;
   byId('tierReferenceRow').classList.toggle('hidden', !reference);
   for (const [id, key] of Object.entries(contributionFields)) setIfIdle(id, plan[key] || '');
-  renderContributionPreview();
 }
 
 function saveContributionPlan(patch) {
@@ -3183,7 +3188,7 @@ byId('regionPlan').addEventListener('change', e => {
   else if (choice!=='sz' && !Object.hasOwn(cityFees,choice)) tier=choice==='custom'?'income':choice;
   saveContributionPlan({tier,cities:{...plan.cities,city:Object.hasOwn(cityFees,choice)?choice:''},sz:{...normalizeShenzhen(plan.sz),enabled:choice==='sz'}});
 });
-byId('feeKind').addEventListener('change',renderContributionPreview);
+byId('feeKind').addEventListener('change',() => calcTax());
 function editFee(field,input){
   const plan=Store.state.settings.contributionPlan, id=feeProfile(plan);
   const cities=normalizeCityOptions(plan.cities),key=feeKeys[Number(byId('feeKind').value)||0];
@@ -3230,26 +3235,12 @@ for (const [id, key] of Object.entries(contributionFields)) {
     e.target.value = value || '';
   });
 }
-byId('salaryFundRate').addEventListener('input', e => {
-  if (Store.state.settings.mode !== 'salary' || (e.target.validity && !e.target.validity.valid)) return;
-  byId('taxFund').value = e.target.value;
-  persistInsuranceInputs();
-  renderContributionPreview();
-  calcTax();
-});
-byId('salaryFundRate').addEventListener('change', e => { e.target.value = Store.state.insurance.fund; });
-
 function syncSettingsUI() {
   const s = Store.state.settings;
   document.querySelectorAll('#modeSwitch button').forEach(b => b.classList.toggle('active', b.dataset.mode === s.mode));
   byId('goalInputGroup').classList.toggle('hidden', s.mode !== 'hourly');
   setIfIdle('goalInput', Store.state.goal || '');
 
-  // 计算器设置（随账号保存）
-  const cs = s.calcSalary || defaultSettings().calcSalary;
-  setIfIdle('salaryRate', cs.rate || '');
-  setIfIdle('salaryHours', cs.hours);
-  setIfIdle('salaryDays', cs.days);
   byId('taxUseCumulative').checked = s.taxUseCumulative === true;
 
   const name = Session.username || '-';
@@ -3263,7 +3254,6 @@ function syncSettingsUI() {
 
   renderSpecialDeductions();
   ensureInsuranceDefaults();
-  syncInsuranceUI();
   syncCalcSalaryUI();
   fillTaxIncomeIfEmpty();
   calcTax();
@@ -3282,45 +3272,38 @@ document.querySelectorAll('#modeSwitch button').forEach(b => b.onclick = () => {
 
 
 /* 计算器 */
-['taxIncome','taxPension','taxMedical','taxUnemployment','taxFund'].forEach(id => {
+['taxIncome', ...Object.keys(rateInputs)].forEach(id => {
   byId(id).addEventListener('input', e => {
     sanitizeNumericInput(e.target);
-    if (id==='taxIncome') saveTaxEntry('gross',e.target); else { persistInsuranceInputs(); renderContributionPreview(); }
+    if (id==='taxIncome') saveTaxEntry('gross',e.target); else saveInsuranceRate(id,e.target);
     calcTax();
   });
 });
-/** 把计算页的薪资输入写回 settings（唯一数据源），改动即保存 */
-function persistSalaryInputs() {
-  const s = Store.state.settings;
-  const next = {
-    normalRate: clamp(byId('inNormal').value, 0, 10000, 0),
-    holidayRate: clamp(byId('inHoliday').value, 0, 10000, 0),
-    baseSalary: clamp(byId('inBaseSalary').value, 0, 1000000, 0),
-    performance: clamp(byId('inPerformance').value, 0, 1000000, 0),
-    salaryDays: clamp(byId('inSalaryDays').value, 1, 31, 21.75),
-    salaryHours: clamp(byId('inSalaryHours').value, 1, 24, 8),
-  };
-  const changed = Object.keys(next).some((k) => s[k] !== next[k]);
-  if (!changed) return;
-  Object.assign(s, next);
-  Store.settingsDirty = true;
-  Store.scheduleSave(true);
-}
-['inNormal','inHoliday','inBaseSalary','inPerformance','inSalaryDays','inSalaryHours'].forEach((id) => {
-  const el = byId(id);
-  if (!el) return;
-  el.addEventListener('input', (e) => {
+const salaryInputs = {
+  inNormal:['normalRate',0,10000,0], inHoliday:['holidayRate',0,10000,0],
+  inBaseSalary:['baseSalary',0,1000000,0], inPerformance:['performance',0,1000000,0],
+  inSalaryDays:['salaryDays',1,31,21.75], inSalaryHours:['salaryHours',1,24,8]
+};
+for (const [id, [key, min, max, fallback]] of Object.entries(salaryInputs)) {
+  byId(id).addEventListener('input', e => {
     sanitizeNumericInput(e.target);
-    persistSalaryInputs();
+    const settings = Store.state.settings;
+    const value = clamp(e.target.value,min,max,fallback);
+    if (value === settings[key]) return;
+    settings[key] = value;
+    Store.settingsDirty = true;
+    Store.scheduleSave(true);
     calcSalary();
-    renderContributionPreview();
+    fillTaxIncomeIfEmpty(renderAll());
+    calcTax();
   });
-});
+}
 byId('inSalaryFixedMode').addEventListener('change', () => {
   Store.state.settings.salaryFixedMode = byId('inSalaryFixedMode').value === 'monthly' ? 'monthly' : 'daily';
   Store.settingsDirty = true;
   Store.scheduleSave(true);
-  renderAll();
+  fillTaxIncomeIfEmpty(renderAll());
+  calcTax();
 });
 byId('goalInput').addEventListener('input', (e) => {
   sanitizeNumericInput(e.target);
@@ -3337,13 +3320,17 @@ byId('taxUseCumulative').addEventListener('change', () => {
 });
 
 function calcTax() {
-  let gross = clamp(byId('taxIncome').value, 0, 10000000, 0);
+  const gross = payrollGross();
   let cumInfo = null;
   let specialTotal = 0;
   const taxSpecial = Store.state.settings.taxSpecial || {};
   for (const key in taxSpecial) specialTotal += num(taxSpecial[key]);
   
-  const result = contributionEstimate(gross, readInsuranceInputs(), Store.state.settings, taxMonthKey());
+  const result = contributionEstimate(gross, Store.state.insurance, Store.state.settings, taxMonthKey());
+  renderContributionPreview(result);
+  const manual = Store.state.settings.taxHistory?.[taxMonthKey()]?.gross != null;
+  byId('incomeSource').textContent = manual ? '本月使用手填收入' : '随本月工时与计薪设置更新，可手动调整';
+  byId('resetTaxGross').hidden = !manual;
   byId('taxOpening').classList.toggle('hidden', !byId('taxUseCumulative').checked);
   if (result.error) {
     byId('dtGross').textContent = fmt.money(gross);
@@ -3428,10 +3415,21 @@ byId('taxPeriod').addEventListener('change',e=>{
   const [year,month]=e.target.value.split('-').map(Number);
   currentDate=new Date(year,month-1,1);selectedDate=formatDateKey(currentDate);fillTaxIncomeIfEmpty(renderAll());calcTax();
 });
+function payrollGross(summary) {
+  return Store.state.settings.taxHistory?.[taxMonthKey()]?.gross
+    ?? Math.round((summary || currentMonthSummary()).totalIncome * 100) / 100;
+}
+byId('resetTaxGross').onclick = () => {
+  const input = byId('taxIncome');
+  input.value = '';
+  saveTaxEntry('gross', input);
+  fillTaxIncomeIfEmpty();
+  calcTax();
+};
+byId('taxIncome').addEventListener('blur', () => { byId('taxIncome').value = payrollGross(); });
 function fillTaxIncomeIfEmpty(summary) {
   const key=taxMonthKey(), month=currentDate.getMonth()+1, entry=Store.state.settings.taxHistory?.[key] || {};
-  const sum=summary || currentMonthSummary();
-  setIfIdle('taxPeriod',key);setIfIdle('taxIncome',entry.gross ?? Math.round(sum.totalIncome*100)/100);
+  setIfIdle('taxPeriod',key);setIfIdle('taxIncome',payrollGross(summary));
   setIfIdle('taxPriorBase',entry.priorBase ?? (month===1 ? 0 : ''));
   setIfIdle('taxPriorPaid',entry.priorPaid ?? (month===1 ? 0 : ''));setIfIdle('taxMonths',entry.months ?? month);
 }
@@ -3459,8 +3457,8 @@ function syncCalcSalaryUI() {
 
 function calcSalary() {
   const s = Store.state.settings;
-  const hours = clamp(byId('inSalaryHours').value, 1, 24, 8);
-  const days = clamp(byId('inSalaryDays').value, 1, 31, 21.75);
+  const hours = s.salaryHours;
+  const days = s.salaryDays;
   if (s.mode === 'salary') {
     const monthly = num(s.baseSalary) + num(s.performance);
     const daily = days > 0 ? monthly / days : 0;
@@ -3469,7 +3467,7 @@ function calcSalary() {
     byId('salaryHourly').textContent = '¥' + (hours > 0 ? daily / hours : 0).toFixed(2);
     return;
   }
-  const rate = clamp(byId('inNormal').value, 0, 10000, 0);
+  const rate = s.normalRate;
   byId('salaryDaily').textContent = '¥' + (rate * hours).toFixed(2);
   byId('salaryMonthly').textContent = '¥' + (rate * hours * days).toFixed(2);
 }
@@ -3728,16 +3726,6 @@ byId('openPasswordBtn').onclick = () => {
   byId('newPassword2').value = '';
   openModal(byId('passwordModal'));
 };
-
-// 1. 五险一金折叠面板逻辑
-const insuranceToggle = byId('insuranceToggle');
-if (insuranceToggle) {
-    insuranceToggle.onclick = () => {
-        const isExpanded = insuranceToggle.getAttribute('aria-expanded') === 'true';
-        insuranceToggle.setAttribute('aria-expanded', !isExpanded);
-        byId('insuranceList').classList.toggle('collapsed', isExpanded);
-    };
-}
 
 // 2. 悬浮按钮打开计算器
 const fabCalc = byId('fabCalc');
