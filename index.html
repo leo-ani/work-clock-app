@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f7f7ef">
 <meta name="color-scheme" content="light">
-<meta name="app-version" content="V6.4.21">
+<meta name="app-version" content="V6.4.24">
 <link rel="preconnect" href="https://api.leoani.dpdns.org" crossorigin>
 <meta name="api-base" content="https://api.leoani.dpdns.org/">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-nVhMaTq7n4cQQmh/jrIIS+b+nSUrv0PKfMxFjjHTRXU='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-pw5yHLu463LAQA9zy15Sj8LUIFMthv/dRqu4wYT6ac0='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>工时记录助手</title>
 <style>
 :root{
@@ -623,6 +623,16 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 .income-source button {color:var(--brand);background:none;border:0;text-decoration:underline;padding:5px;}
 .payroll-switch button {min-height:44px;}
 #calcFees [hidden], #resetTaxGross[hidden] {display:none;}
+#taxPeriod {width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;min-height:46px;background:var(--sys-bg);color:var(--sys-text);border:1px solid var(--sys-border);border-radius:12px;font:inherit;text-align:left;}
+#periodPicker {margin-top:6px;padding:6px;border:1px solid var(--sys-border);border-radius:12px;background:var(--sys-surface);}
+#periodPicker[hidden] {display:none;}
+.period-year,.period-actions {display:flex;align-items:center;justify-content:space-between;}
+.period-months {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));}
+#periodPicker button {font:inherit;font-size:14px;color:var(--brand);background:transparent;border:0;border-radius:8px;min-height:44px;cursor:pointer;}
+#periodPicker button[aria-pressed="true"] {background:var(--brand);color:white;font-weight:700;}
+#periodPicker button:disabled {opacity:.4;}
+.deduction-item[hidden]{display:none;}
+button.deduction-name{border:0;background:transparent;padding:4px 0;text-align:left;}
 </style>
 </head>
 <body>
@@ -809,7 +819,15 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
         </div>
 
       <div class="payroll-context settings-card">
-        <div class="salary-fields-grid"><div class="form-group"><label for="taxPeriod">核算月份</label><input type="month" id="taxPeriod"></div>
+        <div class="salary-fields-grid"><div class="form-group" id="periodField">
+          <label for="taxPeriod" id="periodLabel">核算月份</label>
+          <button type="button" id="taxPeriod" aria-expanded="false" aria-controls="periodPicker" aria-labelledby="periodLabel periodText"><span id="periodText"></span><span aria-hidden="true">▾</span></button>
+          <div id="periodPicker" role="group" aria-label="选择核算月份" hidden>
+            <div class="period-year"><button type="button" id="periodPrev">上一年</button><strong id="periodYear" aria-live="polite"></strong><button type="button" id="periodNext">下一年</button></div>
+            <div class="period-months" id="periodMonths"><button type="button" data-month="1">1月</button><button type="button" data-month="2">2月</button><button type="button" data-month="3">3月</button><button type="button" data-month="4">4月</button><button type="button" data-month="5">5月</button><button type="button" data-month="6">6月</button><button type="button" data-month="7">7月</button><button type="button" data-month="8">8月</button><button type="button" data-month="9">9月</button><button type="button" data-month="10">10月</button><button type="button" data-month="11">11月</button><button type="button" data-month="12">12月</button></div>
+            <div class="period-actions"><button type="button" id="periodCancel">取消</button><button type="button" id="periodToday">本月</button></div>
+          </div>
+        </div>
         <div class="form-group"><label for="taxIncome">当月税前收入（元）</label><div class="input-wrap"><span class="prefix">¥</span><input type="number" id="taxIncome" value="0" step="0.01" min="0" max="10000000" inputmode="decimal" placeholder="自动读取本月收入"></div></div></div>
         <div class="income-source"><span id="incomeSource"></span><button type="button" id="resetTaxGross" hidden>恢复按工时计算</button></div>
       </div>
@@ -1200,7 +1218,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 <script>
 (function(){
 "use strict";
-const APP_VERSION = 'V6.4.21';
+const APP_VERSION = 'V6.4.24';
 // 暴露版本号，便于在控制台确认线上构建（window.__APP_VERSION__）
 try { window.__APP_VERSION__ = APP_VERSION; } catch (e) {}
 const SCHEMA_VERSION = 4;
@@ -1210,7 +1228,6 @@ const API_BASE=new URL(document.querySelector('meta[name="api-base"]').content,w
 const SESSION_KEY = 'wc_session';
 const USER_KEY = 'wc_username';
 const CACHE_PREFIX = 'wc_cache_';
-const HOLIDAY_KEY = 'wc_holidays_v64';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const SHIFTS = ['day', 'early', 'mid', 'night'];
@@ -1231,7 +1248,8 @@ const SPECIAL_DEDUCTIONS = [
   { key: 'loan', name: '住房贷款利息', default: 1000 },
   { key: 'rent', name: '住房租金', default: 1500 },
   { key: 'elder', name: '赡养老人', default: 3000 },
-  { key: 'medical', name: '大病医疗', default: 0 }
+  { key: 'medical', name: '大病医疗', default: 0 },
+  { key: 'other', name: '旧版自定义扣除', default: 0 }
 ];
 
 const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -1339,9 +1357,15 @@ const HOLIDAY_ARRANGEMENTS = {
 const STATUTORY=new Set(["2024-01-01", "2024-02-10", "2024-02-11", "2024-02-12", "2024-04-04", "2024-05-01", "2024-06-10", "2024-09-17", "2024-10-01", "2024-10-02", "2024-10-03", "2025-01-01", "2025-01-28", "2025-01-29", "2025-01-30", "2025-01-31", "2025-04-04", "2025-05-01", "2025-05-02", "2025-05-31", "2025-10-01", "2025-10-02", "2025-10-03", "2025-10-06", "2026-01-01", "2026-02-16", "2026-02-17", "2026-02-18", "2026-02-19", "2026-04-05", "2026-05-01", "2026-05-02", "2026-06-19", "2026-09-25", "2026-10-01", "2026-10-02", "2026-10-03", "2027-01-01", "2027-02-05", "2027-02-06", "2027-02-07", "2027-02-08", "2027-04-05", "2027-05-01", "2027-05-02", "2027-06-09", "2027-09-15", "2027-10-01", "2027-10-02", "2027-10-03"]);
 const Holiday = {
   holidays: null, workdays: null,
-  build() { const h = {}, w = {}; for (const item of Object.values(HOLIDAY_ARRANGEMENTS)) { for (const [key, name] of Object.entries(item.off)) h[key] = name; for (const key of item.work) w[key] = true; } this.holidays = h; this.workdays = w; safeSet(HOLIDAY_KEY, JSON.stringify({ v: 2, data: h, workdays: w })); },
-  load() { const parsed = safeJson(HOLIDAY_KEY); if (parsed && parsed.v === 2 && parsed.data && parsed.workdays) { this.holidays = parsed.data; this.workdays = parsed.workdays; return true; } return false; },
-  ensure() { if (!this.holidays || !this.workdays) { if (!this.load()) this.build(); } },
+  ensure() {
+    if (this.holidays) return;
+    this.holidays = {};
+    this.workdays = {};
+    for (const {off,work} of Object.values(HOLIDAY_ARRANGEMENTS)) {
+      Object.assign(this.holidays,off);
+      for (const key of work) this.workdays[key] = true;
+    }
+  },
   isHoliday(key) { this.ensure(); return Boolean(this.holidays[key]); },
   isWorkday(key) { this.ensure(); return Boolean(this.workdays[key]); },
   name(key) { this.ensure(); return this.holidays[key] || null; }
@@ -1567,7 +1591,11 @@ const Api = {
       }
       if (!res.ok) throw ApiError(data?.error || '请求失败',data?.code || 'HTTP_ERROR',res.status,num(res.headers.get('Retry-After'))*1000);
       let valid=isObject(data) && data.success===true;
-      if (action==='getData') valid=validSnapshot(data) && data.accountId===Session.accountId;
+      if (action==='getData') {
+        const known=payload.known;
+        valid=data?.accountId===Session.accountId && (validSnapshot(data) ||
+          (known && data.unchanged===true && data.epoch===known.epoch && data.rev===known.rev && data.accountId===known.accountId));
+      }
       if (action==='clearData') valid=valid && validSnapshot(data.data) && data.data.accountId===Session.accountId;
       if (action==='setData') valid=valid && validSnapshot(data.delta) && data.delta.accountId===Session.accountId &&
         data.delta.dataRev===payload.expected.rev+1 && data.delta.dataRev===data.dataRev && data.delta.epoch===payload.expected.epoch;
@@ -1601,7 +1629,7 @@ const Api = {
         const bits = await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(salt),iterations:rounds,hash:'SHA-256'},key,256);
         return Array.from(new Uint8Array(bits), b=>b.toString(16).padStart(2,'0')).join('');
       }
-      async function boundedFallback() {
+      async function deriveWithDeadline() {
         let timer;
         try {
           return await Promise.race([deriveInPage(), new Promise((_, reject)=>{
@@ -1609,22 +1637,7 @@ const Api = {
           })]);
         } finally {clearTimeout(timer);}
       }
-      if (typeof Worker !== 'undefined') {
-        return new Promise((resolve, reject) => {
-          const code = `self.onmessage=async function(e){const{password,salt,rounds}=e.data;try{const enc=new TextEncoder();const km=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(salt),iterations:rounds,hash:'SHA-256'},km,256);const hash=Array.from(new Uint8Array(bits)).map(b=>b.toString(16).padStart(2,'0')).join('');self.postMessage({hash});}catch(err){self.postMessage({error:err.message});}}`;
-          const blobUrl = URL.createObjectURL(new Blob([code], {type:'application/javascript'}));
-          let worker, timer;
-          const cleanup = () => { if (timer) clearTimeout(timer); if (worker) worker.terminate(); URL.revokeObjectURL(blobUrl); };
-          try { worker = new Worker(blobUrl); }
-          catch { cleanup(); resolve(boundedFallback()); return; }
-          timer = setTimeout(() => { cleanup(); reject(new Error('密码计算超时，请重试')); }, 30000);
-          worker.onmessage = e => { const data = e.data || {}; cleanup(); if(data.error) reject(new Error(data.error)); else resolve(data.hash); };
-          worker.onerror = e => { cleanup(); reject(new Error('密码计算线程异常')); };
-          worker.onmessageerror = () => { cleanup(); reject(new Error('密码计算结果无法读取')); };
-          try { worker.postMessage({ password, salt, rounds }); } catch (err) { cleanup(); reject(err); }
-        });
-      }
-      return boundedFallback();
+      return deriveWithDeadline();
     }
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + password));
     return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
@@ -1636,7 +1649,10 @@ const Api = {
     return this.call('login', { username, hash, ...(upgrade || {}), ...(withData ? { withData: true } : {}) });
   },
   register(username, hash, salt, iterations) { return this.call('register', { username, hash, salt, kdf: 'PBKDF2-SHA256', iterations }); },
-  getData(username) { return this.call('getData', { username }); },
+  getData(username,base) {
+    const known=base && {accountId:base.accountId,epoch:base.epoch,rev:base.dataRev};
+    return this.call('getData',{username,known});
+  },
   async setData(username,data,settingsTouched,expected) {
     const base=Store.base;
     const {delta}=await this.call('setData',{username,data,settingsTouched,expected});
@@ -1674,12 +1690,17 @@ function applyPrefs(target,patch) {
     } else target[key]=val;
   }
 }
-function changesBetween(base,current) {
+function changesBetween(base,current,date=null) {
   const records={},deleted={};
-  for (const [k,r] of Object.entries(current.records)) {
+  for (const k of date ? [date] : Object.keys(current.records)) {
+    const r=current.records[k];
+    if (!r) continue;
     if (base.records[k]!==r && JSON.stringify(base.records[k])!==JSON.stringify(r)) records[k]=r;
   }
-  for (const [k,at] of Object.entries(current.deleted)) if (base.deleted[k]!==at) deleted[k]=at;
+  for (const k of date ? [date] : Object.keys(current.deleted)) {
+    const at=current.deleted[k];
+    if (at!==undefined && base.deleted[k]!==at) deleted[k]=at;
+  }
   return {records,deleted,prefs:diffPrefs(prefsOf(base),prefsOf(current))};
 }
 function hasChanges(edits) {
@@ -1771,39 +1792,49 @@ let monthSummaryCache = null;
 let paintedSummary = null;
 let paintedToday = null;
 
+const earningsFields = ['mode','normalRate','holidayRate','baseSalary','performance','salaryDays','salaryHours',
+  'salaryFixedMode','salaryRateNormal','salaryRateOt','salaryRateWeekend','salaryRateHoliday'];
 const Store={
   base:null,state:defaultUserData(),syncStatus:'idle',inflight:null,paused:false,cacheOK:true,
   pendingRecords:false, previous:null, entries:new Map(), volatile:new Map(),
-  settingsDirty:false,_cachePending:false,retryAttempt:0,confirmedBatches:0,remainingBatches:0,
+  settingsDirty:false,_cachePending:false,readAfterTimeout:false,retryNotBefore:0,retryAttempt:0,confirmedBatches:0,remainingBatches:0,
   get deleted(){return this.state.deleted;},
   get cacheKey(){return 'wc64_cache_'+Session.accountId;},
   get journalPrefix(){return this.cacheKey+'_op_';},
   reset(){
     monthSummaryCache = paintedSummary = null;
+    this.readAfterTimeout=false;this.retryNotBefore=0;
     this.confirmedBatches = this.remainingBatches = 0;
     this.pendingRecords=false;this.previous=null;this.entries.clear();this.volatile.clear();
     clearTimeout(this.saveTimer);this.cancelRetry();
     this.state=defaultUserData();this.base=null;this.inflight=null;this.paused=false;
     this.settingsDirty=false;this._cachePending=false;this.cacheOK=true;this.syncStatus='idle';
   },
-  mutate(fn){
+  mutate(fn,date=null){
     if (this.paused || !this.base || fn(this.state)===false) return;
-    this.scheduleSave();renderAll();
+    this.scheduleSave(false,date);renderAll();
   },
-  persist(preferencesOnly=false){
+  persist(preferencesOnly=false,date=null){
     if (!this.base || !Session.accountId) return;
     if (Session.deviceId && safeGet(DEVICE_LOGIN) !== Session.deviceId) return;
     const before=this.previous || this.base;
     const edits=preferencesOnly ? {records:{},deleted:{},prefs:diffPrefs(prefsOf(before),prefsOf(this.state))}
-      : changesBetween(before,this.state);
+      : changesBetween(before,this.state,date);
     if (hasChanges(edits)) {
       const suffix = Date.now()+'_'+journalWriter+'_'+String(++journalSequence).padStart(10,'0');
       const key = this.journalPrefix+suffix;
       const entry = {epoch:this.base.epoch, edits};
       this.entries.set(key,entry);
       this.volatile.set(key,entry);
-      this.previous=preferencesOnly ? {...copy(prefsOf(this.state)),records:before.records,deleted:before.deleted}
-        : editBaseline(this.state);
+      if ((preferencesOnly || date) && this.previous) {
+        if (edits.prefs) Object.assign(this.previous,copy(prefsOf(this.state)));
+        if (date) {
+          for (const field of ['records','deleted']) {
+            if (date in this.state[field]) this.previous[field][date]=this.state[field][date];
+            else delete this.previous[field][date];
+          }
+        }
+      } else this.previous=editBaseline(this.state);
     }
     for (const [key,entry] of this.volatile) {
       if (safeSet(key,JSON.stringify(entry))) this.volatile.delete(key);
@@ -1811,8 +1842,12 @@ const Store={
     if (preferencesOnly) {
       this.settingsDirty=!!diffPrefs(prefsOf(this.base),prefsOf(this.state));
     } else {
-      const pending=changesBetween(this.base,this.state);
-      this.pendingRecords=Object.keys(pending.records).length>0 || Object.keys(pending.deleted).length>0;
+      const pending=changesBetween(this.base,this.state,date);
+      const changed = Object.keys(pending.records).length>0 || Object.keys(pending.deleted).length>0;
+      if (date && this.pendingRecords && !changed) {
+        const all=changesBetween(this.base,this.state);
+        this.pendingRecords=Object.keys(all.records).length>0 || Object.keys(all.deleted).length>0;
+      } else this.pendingRecords=changed;
       this.settingsDirty=!!pending.prefs;
     }
     this._cachePending=this.pendingRecords || this.settingsDirty;
@@ -1946,16 +1981,19 @@ const Store={
     this.archiveOlderEntries();
     this.persist();renderAll();syncSettingsUI();
   },
-  scheduleSave(preferencesOnly=false){
-    monthSummaryCache = null; // In-place edits can change earnings or the cumulative time-off balance.
+  scheduleSave(preferencesOnly=false,date=null){
+    if (!preferencesOnly || !this.previous || earningsFields.some(key=>this.previous.settings[key]!==this.state.settings[key]))
+      monthSummaryCache = null; // In-place edits can change earnings or the cumulative time-off balance.
     if (!this.base || this.paused) return;
     if (this.syncStatus !== 'saving') this.syncStatus='pending';
-    this.persist(preferencesOnly);clearTimeout(this.saveTimer);
+    this.persist(preferencesOnly,date);clearTimeout(this.saveTimer);
     this.saveTimer=setTimeout(()=>this.flush(),500);updateSyncUI();
   },
   cancelRetry(){clearTimeout(this.retryTimer);this.retryTimer=null;this.retryAttempt=0;},
   retry(e){
-    if (this.paused || this.retryTimer) return;
+    if (this.paused) return;
+    if (e?.retryAfterMs>0) this.retryNotBefore=Date.now()+e.retryAfterMs;
+    clearTimeout(this.retryTimer);
     const delay=Math.max(e?.retryAfterMs || 0,Math.min(60000,1500*2**Math.min(this.retryAttempt++,6)));
     this.retryTimer=setTimeout(()=>{this.retryTimer=null;this.flush();},delay);
   },
@@ -1982,6 +2020,8 @@ const Store={
   async flush(){
     if (!Session.token || this.paused) return false;
     if (this.inflight) return this.inflight;
+    if (Date.now()<this.retryNotBefore) return false;
+    clearTimeout(this.retryTimer);this.retryTimer=null;
     clearTimeout(this.saveTimer);
     const generation=Session.generation;
     const run = () => Session.generation===generation && !this.paused ? this.sync(generation) : false;
@@ -2025,15 +2065,17 @@ const Store={
           this.accept(cached,changesBetween(this.base,this.state));
         }
       }
-      let read=!this.base || !hasChanges(changesBetween(this.base,this.state));
-      for (let pass=0;pass<8 && current();pass++) {
+      let read=this.readAfterTimeout || !this.base || !hasChanges(changesBetween(this.base,this.state));
+      let writesConfirmed=0;
+      for (let pass=0;current();pass++) {
+        if (pass>=8 && read) break;
         if (read) {
           this.remainingBatches = 0;
           updateSyncUI();
-          const remote=await Api.getData(Session.username);
+          const remote=await Api.getData(Session.username,this.base);
           if (!current()) return false;
-          this.accept(remote,this.base ? changesBetween(this.base,this.state) : {});
-          read=false;
+          if (remote.unchanged!==true) this.accept(remote,this.base ? changesBetween(this.base,this.state) : {});
+          this.readAfterTimeout=false;read=false;
         }
         const edits=changesBetween(this.base,this.state);
         if (!hasChanges(edits)) {
@@ -2042,6 +2084,7 @@ const Store={
           this.confirmedBatches = this.remainingBatches = 0;
           this.syncStatus='synced';this.persist();return true;
         }
+        if (pass>=8) break;
         const records = Object.entries(edits.records), deleted = Object.entries(edits.deleted);
         const recordLimit = 64, deleteLimit = 128;
         this.remainingBatches = Math.max(1, Math.ceil(records.length / recordLimit), Math.ceil(deleted.length / deleteLimit));
@@ -2062,13 +2105,22 @@ const Store={
           this.preserveTies(result.data,part.records);
           this.accept(result.data,changesBetween(sent,this.state));
           this.retire(covered);
-          this.confirmedBatches++;
+          this.confirmedBatches++;writesConfirmed++;
         } catch(e) {
+          if (!current()) return false;
+          if (e.code==='TIMEOUT') this.readAfterTimeout=true;
           if (e.code!=='SYNC_CONFLICT') throw e;
           read=true;
         }
       }
-      if (current()) {this.syncStatus='pending';this.retry();}
+      if (current()) {
+        this.syncStatus='pending';
+        if (writesConfirmed && !read) {
+          // Yield the account lock between healthy batches; back off only on a failure.
+          clearTimeout(this.saveTimer);
+          this.saveTimer=setTimeout(()=>this.flush(),0);
+        } else this.retry();
+      }
     } catch(e) {
       if (!current()) return false;
       if (e.status===401 || e.code==='USER_NOT_FOUND') {
@@ -2202,6 +2254,8 @@ function updateSyncUI() {
   const total = Store.confirmedBatches + Store.remainingBatches;
   const counted = active && Store.remainingBatches > 0 && total > 1;
   let label = {idle:'等待读取', synced:'已同步', pending:'待上传', error:Store._cachePending ? '待传·同步失败' : '同步失败'}[uiState];
+  if (Date.now()<Store.retryNotBefore) label='限流等待 · 将自动重试';
+  else if (Store.readAfterTimeout && !active) label='回执超时 · 待核对';
   if (notStored) label = '本机未保存';
   if (active) {
     label = Store.remainingBatches ? '正在上传' : '正在读取';
@@ -2757,7 +2811,7 @@ byId('quickPunchBtn').onclick = () => {
     const stamp = nextEditTime(selectedDate);
     delete s.deleted[selectedDate];
     s.records[selectedDate] = { ...record, updatedAt: stamp };
-  });
+  },selectedDate);
   showSaveResult();
 };
 
@@ -2804,12 +2858,12 @@ byId('clockSaveBtn').onclick = () => {
       // 原来写的是 state.deleted（没有任何代码读取），墓碑永远上不了云，
       // 所以删除后下一次同步就会被服务端的旧记录"复活"。
       Store.deleted[selectedDate] = delTime;
-    });
+    },selectedDate);
   } else {
     Store.mutate(s=>{
       const stamp=nextEditTime(selectedDate);delete s.deleted[selectedDate];
       s.records[selectedDate]=normalizeRecord({...draft,updatedAt:stamp});
-    });
+    },selectedDate);
   }
   closeModal(byId('clockModal'));
   showSaveResult();
@@ -2896,35 +2950,32 @@ function updateDeductionSummary() {
   if (!chosen.length) { el.textContent = '未选择'; return; }
   let total = 0;
   for (const k of chosen) total += num(taxSpecial[k]);
-  el.textContent = chosen.length + ' 项 · ¥' + Math.round(total) + '/月';
+  el.textContent = chosen.length + ' 项 · ¥' + Number(total.toFixed(2)) + '/月';
 }
 
 function renderSpecialDeductions() {
   const list = byId('taxSpecialList');
-  // 用户正在列表里输入金额时不要重建 DOM（否则焦点与光标全部丢失）
-  if (document.activeElement && document.activeElement.closest && document.activeElement.closest('.deduction-item')) return;
   const taxSpecial = Store.state.settings.taxSpecial || {};
-
   updateDeductionSummary();
-  list.innerHTML = SPECIAL_DEDUCTIONS.map(item => {
-    const isChecked = taxSpecial[item.key] !== undefined;
-    
-    return `
-      <div class="deduction-item ${isChecked ? 'active' : ''}" data-key="${item.key}">
-        <div class="deduction-name">
-          <div class="deduction-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
+  if (!list.children.length) {
+    list.innerHTML = SPECIAL_DEDUCTIONS.map(item => `
+      <div class="deduction-item" data-key="${item.key}">
+        <button type="button" class="deduction-name">
+          <span class="deduction-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
           ${item.name}
-        </div>
-        <div class="deduction-amount">
-          <span>¥</span>
-          <input type="number"  step="100" ${isChecked ? '' : 'disabled'}>
-        </div>
-      </div>
-    `;
-  }).join('');
+        </button>
+        <div class="deduction-amount"><span>¥</span><input type="number" min="0" max="100000" step="0.01" aria-label="${item.name}每月扣除金额"></div>
+      </div>`).join('');
+  }
   for (const item of list.querySelectorAll('.deduction-item')) {
-    const def=SPECIAL_DEDUCTIONS.find(d=>d.key===item.dataset.key);
-    item.querySelector('input').value=taxSpecial[def.key] ?? def.default;
+    const def = SPECIAL_DEDUCTIONS.find(d => d.key === item.dataset.key);
+    const checked = taxSpecial[def.key] !== undefined;
+    item.hidden = def.key === 'other' && !checked;
+    item.classList.toggle('active', checked);
+    item.querySelector('button').setAttribute('aria-pressed', String(checked));
+    const input = item.querySelector('input');
+    input.disabled = !checked;
+    if (input !== document.activeElement) input.value = taxSpecial[def.key] ?? def.default;
   }
 }
 
@@ -2965,6 +3016,7 @@ byId('taxSpecialList').addEventListener('input', e => {
   
   if (!Store.state.settings.taxSpecial) Store.state.settings.taxSpecial = {};
   Store.state.settings.taxSpecial[key] = val;
+  updateDeductionSummary();
   
   Store.settingsDirty = true;
   Store.scheduleSave(true);
@@ -3410,10 +3462,53 @@ function saveTaxEntry(field,el) {
 for (const [id,field] of [['taxPriorBase','priorBase'],['taxPriorPaid','priorPaid'],['taxMonths','months']]) {
   byId(id).addEventListener('input',e=>{saveTaxEntry(field,e.target);calcTax();});
 }
-byId('taxPeriod').addEventListener('change',e=>{
-  if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(e.target.value)) return;
-  const [year,month]=e.target.value.split('-').map(Number);
-  currentDate=new Date(year,month-1,1);selectedDate=formatDateKey(currentDate);fillTaxIncomeIfEmpty(renderAll());calcTax();
+const periodPicker = byId('periodPicker');
+const periodTrigger = byId('taxPeriod');
+let browsingYear;
+function paintMonthPicker() {
+  byId('periodYear').textContent = browsingYear + '年';
+  byId('periodPrev').disabled = browsingYear <= 2000;
+  byId('periodNext').disabled = browsingYear >= 2099;
+  for (const button of document.querySelectorAll('#periodMonths button')) {
+    const selected = browsingYear === currentDate.getFullYear() && Number(button.dataset.month) === currentDate.getMonth()+1;
+    button.setAttribute('aria-pressed', String(selected));
+  }
+}
+function closeMonthPicker(restoreFocus) {
+  periodPicker.hidden = true;
+  periodTrigger.setAttribute('aria-expanded', 'false');
+  if (restoreFocus) periodTrigger.focus();
+}
+periodTrigger.onclick = () => {
+  if (!periodPicker.hidden) { closeMonthPicker(false); return; }
+  browsingYear = Math.min(2099, Math.max(2000, currentDate.getFullYear()));
+  paintMonthPicker();
+  periodPicker.hidden = false;
+  periodTrigger.setAttribute('aria-expanded', 'true');
+};
+byId('periodPrev').onclick = () => { if (browsingYear > 2000) { browsingYear--; paintMonthPicker(); } };
+byId('periodNext').onclick = () => { if (browsingYear < 2099) { browsingYear++; paintMonthPicker(); } };
+function choosePayrollMonth(year, monthIndex) {
+  closeMonthPicker(true);
+  const delta = (year - currentDate.getFullYear()) * 12 + monthIndex - currentDate.getMonth();
+  if (delta) shiftMonth(delta);
+}
+byId('periodMonths').onclick = event => {
+  if (event.target.dataset.month) choosePayrollMonth(browsingYear, Number(event.target.dataset.month)-1);
+};
+byId('periodToday').onclick = () => {
+  const now = new Date();
+  choosePayrollMonth(now.getFullYear(), now.getMonth());
+};
+byId('periodCancel').onclick = () => closeMonthPicker(true);
+byId('periodField').addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !periodPicker.hidden) {
+    event.preventDefault();
+    closeMonthPicker(true);
+  }
+});
+document.addEventListener('click', event => {
+  if (!periodPicker.hidden && !byId('periodField').contains(event.target)) closeMonthPicker(false);
 });
 function payrollGross(summary) {
   return Store.state.settings.taxHistory?.[taxMonthKey()]?.gross
@@ -3429,7 +3524,10 @@ byId('resetTaxGross').onclick = () => {
 byId('taxIncome').addEventListener('blur', () => { byId('taxIncome').value = payrollGross(); });
 function fillTaxIncomeIfEmpty(summary) {
   const key=taxMonthKey(), month=currentDate.getMonth()+1, entry=Store.state.settings.taxHistory?.[key] || {};
-  setIfIdle('taxPeriod',key);setIfIdle('taxIncome',payrollGross(summary));
+  periodTrigger.value = key;
+  byId('periodText').textContent = currentDate.getFullYear() + '年' + month + '月';
+  if (!periodPicker.hidden) paintMonthPicker();
+  setIfIdle('taxIncome',payrollGross(summary));
   setIfIdle('taxPriorBase',entry.priorBase ?? (month===1 ? 0 : ''));
   setIfIdle('taxPriorPaid',entry.priorPaid ?? (month===1 ? 0 : ''));setIfIdle('taxMonths',entry.months ?? month);
 }
@@ -3604,12 +3702,13 @@ byId('exportCsvBtn').onclick=()=>{
 };
 byId('dropzone').onclick=()=>byId('importFile').click();
 byId('importFile').onchange=async e=>{
-  const file=e.target.files[0], generation=Session.generation;
+  const file=e.target.files[0], generation=Session.generation, epoch=Store.base?.epoch;
   e.target.value='';if (!file || !Store.base) return;
   try {
     if (file.size>12*1024*1024) throw new Error('备份超过 12 MiB');
     const raw=JSON.parse(await file.text());
     if (generation!==Session.generation || !Store.base) return;
+    if (Store.paused || Store.base.epoch!==epoch) throw new Error('工时数据已切换，请重新选择备份');
     if (!isObject(raw) || !isObject(raw.records)) throw new Error('缺少有效记录对象');
     const clean=normalizeUserData(raw);
     const withSettings=byId('importSettings').checked;
@@ -3762,11 +3861,12 @@ byId('changePasswordBtn').onclick = async () => {
     const newHash = await Api.deriveHash(newPw, newSalt, 'PBKDF2-SHA256', saltRes.targetIterations || 600000);
     if (generation!==Session.generation) return;
     await Api.changePassword(Session.username, oldHash, newHash, newSalt, saltRes.targetIterations || 600000);
+    if (generation!==Session.generation) return;
     closeModal(byId('passwordModal'));
     toast('密码已修改，请重新登录');
     forceLogout();
   } catch (e) {
-    toast(e && e.message ? e.message : '修改失败');
+    if (generation===Session.generation) toast(e && e.message ? e.message : '修改失败');
   } finally {
     btn.disabled = false;
     btn.textContent = '确认修改';
@@ -3795,6 +3895,7 @@ byId('authSwitchLink').onclick = () => { isLoginMode = !isLoginMode; updateAuthU
 byId('authForm').onsubmit = async (e) => {
   e.preventDefault();
   if (byId('authBtn').disabled) return;
+  const generation=Session.generation;
   const u = byId('username').value.trim(), p = byId('password').value, c = byId('confirmPassword').value;
   if (!u || p.length < 6) { toast('用户名或密码格式错误'); return; }
   if (!isLoginMode && p !== c) { toast('两次密码不一致'); return; }
@@ -3821,6 +3922,7 @@ byId('authForm').onsubmit = async (e) => {
       // Keep the login receipt small even for accounts with years of work records.
       step='等待登录回执';
       byId('authBtn').textContent='正在登录…';
+      if (generation!==Session.generation) return;
       const res = await Api.login(u, hash, upgrade, false);
       byId('password').value='';
       Session.set(u,res.token,res.accountId,byId('rememberLogin').checked); enterApp(res && res.data ? res.data : null);
@@ -3830,11 +3932,13 @@ byId('authForm').onsubmit = async (e) => {
       const iterations = clamp(kdfConfig.targetIterations || kdfConfig.iterations, 100000, 2000000, 600000);
       const salt = Api.generateSalt();
       const hash = await Api.deriveHash(p, salt, 'PBKDF2-SHA256', iterations);
+      if (generation!==Session.generation) return;
       await Api.register(u, hash, salt, iterations);
       byId('confirmPassword').value='';
       toast('注册成功，请登录'); isLoginMode = true; updateAuthUI('login'); byId('password').value = '';
     }
   } catch (err) {
+    if (generation!==Session.generation) return;
     let message = err.message;
     if (isLoginMode && err.code==='TIMEOUT') message=step+'超时，请再点登录。'+(err.phase ? err.phase+'。' : '')+(err.attempt ? ' 查询编号 '+err.attempt : '');
     if (err.status===429 && err.retryAfterMs>0) message='请求较频繁，请在 '+Math.ceil(err.retryAfterMs/1000)+' 秒后重试。';
