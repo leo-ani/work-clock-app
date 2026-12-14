@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f7f7ef">
 <meta name="color-scheme" content="light">
-<meta name="app-version" content="V6.4.24">
+<meta name="app-version" content="V6.4.25">
 <link rel="preconnect" href="https://api.leoani.dpdns.org" crossorigin>
 <meta name="api-base" content="https://api.leoani.dpdns.org/">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-pw5yHLu463LAQA9zy15Sj8LUIFMthv/dRqu4wYT6ac0='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-oSjMucYYt0Bgv5apAeMO0SuaoL5kutHx42CjUGfv9HQ='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>工时记录助手</title>
 <style>
 :root{
@@ -1218,7 +1218,7 @@ button.deduction-name{border:0;background:transparent;padding:4px 0;text-align:l
 <script>
 (function(){
 "use strict";
-const APP_VERSION = 'V6.4.24';
+const APP_VERSION = 'V6.4.25';
 // 暴露版本号，便于在控制台确认线上构建（window.__APP_VERSION__）
 try { window.__APP_VERSION__ = APP_VERSION; } catch (e) {}
 const SCHEMA_VERSION = 4;
@@ -1593,7 +1593,7 @@ const Api = {
       let valid=isObject(data) && data.success===true;
       if (action==='getData') {
         const known=payload.known;
-        valid=data?.accountId===Session.accountId && (validSnapshot(data) ||
+        valid=data?.accountId===Session.accountId && (data.unchanged!==true ? validSnapshot(data) :
           (known && data.unchanged===true && data.epoch===known.epoch && data.rev===known.rev && data.accountId===known.accountId));
       }
       if (action==='clearData') valid=valid && validSnapshot(data.data) && data.data.accountId===Session.accountId;
@@ -1656,8 +1656,17 @@ const Api = {
   async setData(username,data,settingsTouched,expected) {
     const base=Store.base;
     const {delta}=await this.call('setData',{username,data,settingsTouched,expected});
+    // The server returns the winning record or tombstone for each submitted date.
+    const touched=new Set([...Object.keys(data.records),...Object.keys(data.deleted)]);
+    if (Object.keys(delta.records).length+Object.keys(delta.deleted).length!==touched.size ||
+        [...touched].some(k=>{
+          const live=Object.prototype.hasOwnProperty.call(delta.records,k);
+          const removed=Object.prototype.hasOwnProperty.call(delta.deleted,k);
+          const stamp=live ? delta.records[k]?.updatedAt : delta.deleted[k];
+          return live===removed || !Number.isSafeInteger(stamp) || stamp<=0;
+        })) throw ApiError('同步回执日期异常，已保留待传内容','BAD_RESPONSE',502);
     const records={...base.records},deleted={...base.deleted};
-    for (const k of [...Object.keys(data.records),...Object.keys(data.deleted)]) {delete records[k];delete deleted[k];}
+    for (const k of touched) {delete records[k];delete deleted[k];}
     return {data:{...delta,records:Object.assign(records,delta.records),deleted:Object.assign(deleted,delta.deleted)}};
   },
   deleteUser(username,currentHash) { return this.call('deleteUserVerified', { username,currentHash }); },
@@ -1942,6 +1951,20 @@ const Store={
         (cached.epoch===this.base.epoch && cached.dataRev>=this.base.dataRev))) return;
     safeSet(this.cacheKey,JSON.stringify({base:this.base}));
   },
+  acceptRead(raw){
+    const edits=this.base ? changesBetween(this.base,this.state) : {};
+    if (this.base && this.base.epoch===raw.epoch && this.entries.size) {
+      // A change back to the old baseline is still an edit after a lost acknowledgement.
+      const intended=copy(prefsOf(raw));
+      for (const key of [...this.entries.keys()].sort()) {
+        const entry=this.entries.get(key);
+        if (entry.epoch===raw.epoch) applyPrefs(intended,entry.edits.prefs);
+      }
+      applyPrefs(intended,edits.prefs);
+      edits.prefs=diffPrefs(prefsOf(raw),intended);
+    }
+    this.accept(raw,edits);
+  },
   accept(raw,edits){
     if (!validSnapshot(raw) || raw.accountId!==Session.accountId) throw ApiError('服务器快照无效','BAD_RESPONSE',502);
     if (this.base && (raw.epoch < this.base.epoch ||
@@ -2020,7 +2043,11 @@ const Store={
   async flush(){
     if (!Session.token || this.paused) return false;
     if (this.inflight) return this.inflight;
-    if (Date.now()<this.retryNotBefore) return false;
+    const remaining=this.retryNotBefore-Date.now();
+    if (remaining>0) {
+      if (!this.retryTimer) this.retryTimer=setTimeout(()=>{this.retryTimer=null;this.flush();},remaining);
+      return false;
+    }
     clearTimeout(this.retryTimer);this.retryTimer=null;
     clearTimeout(this.saveTimer);
     const generation=Session.generation;
@@ -2062,7 +2089,7 @@ const Store={
         this.previous=editBaseline(this.state);
         if (validSnapshot(cached) && cached.accountId===Session.accountId &&
             (cached.epoch>this.base.epoch || (cached.epoch===this.base.epoch && cached.dataRev>this.base.dataRev))) {
-          this.accept(cached,changesBetween(this.base,this.state));
+          this.acceptRead(cached);
         }
       }
       let read=this.readAfterTimeout || !this.base || !hasChanges(changesBetween(this.base,this.state));
@@ -2074,12 +2101,13 @@ const Store={
           updateSyncUI();
           const remote=await Api.getData(Session.username,this.base);
           if (!current()) return false;
-          if (remote.unchanged!==true) this.accept(remote,this.base ? changesBetween(this.base,this.state) : {});
+          if (remote.unchanged!==true) this.acceptRead(remote);
           this.readAfterTimeout=false;read=false;
         }
         const edits=changesBetween(this.base,this.state);
         if (!hasChanges(edits)) {
           this.retire([...this.entries].filter(([,entry])=>entry.epoch===this.base.epoch).map(([key])=>key));
+          clearTimeout(this.saveTimer);
           this.cancelRetry();
           this.confirmedBatches = this.remainingBatches = 0;
           this.syncStatus='synced';this.persist();return true;
@@ -2108,7 +2136,7 @@ const Store={
           this.confirmedBatches++;writesConfirmed++;
         } catch(e) {
           if (!current()) return false;
-          if (e.code==='TIMEOUT') this.readAfterTimeout=true;
+          if (e.code==='TIMEOUT' || e.code==='BAD_RESPONSE') this.readAfterTimeout=e.code;
           if (e.code!=='SYNC_CONFLICT') throw e;
           read=true;
         }
@@ -2255,7 +2283,7 @@ function updateSyncUI() {
   const counted = active && Store.remainingBatches > 0 && total > 1;
   let label = {idle:'等待读取', synced:'已同步', pending:'待上传', error:Store._cachePending ? '待传·同步失败' : '同步失败'}[uiState];
   if (Date.now()<Store.retryNotBefore) label='限流等待 · 将自动重试';
-  else if (Store.readAfterTimeout && !active) label='回执超时 · 待核对';
+  else if (Store.readAfterTimeout && !active) label=Store.readAfterTimeout==='BAD_RESPONSE'?'回执异常 · 待核对':'回执超时 · 待核对';
   if (notStored) label = '本机未保存';
   if (active) {
     label = Store.remainingBatches ? '正在上传' : '正在读取';
@@ -3982,7 +4010,7 @@ function enterApp(preloaded) {
   if (validSnapshot(preloaded) && preloaded.accountId===Session.accountId &&
       (!Store.base || preloaded.epoch>Store.base.epoch ||
       (preloaded.epoch===Store.base.epoch && preloaded.dataRev>=Store.base.dataRev))) {
-    Store.accept(preloaded,Store.base?changesBetween(Store.base,Store.state):{});
+    Store.acceptRead(preloaded);
     Store.syncStatus=Store._cachePending?'pending':'synced';
     if (Store._cachePending) Store.flush();
   } else {
