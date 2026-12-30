@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f7f7ef">
 <meta name="color-scheme" content="light">
-<meta name="app-version" content="V6.7.4">
+<meta name="app-version" content="V6.7.5">
 
 <meta name="api-base" content="https://api.leoani.dpdns.org/">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-pWVxeAGlHT0WATkF8t9DtXk/x17C0z352nYWG4q8SmE='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-/A/TDsRkWxq/5If4R1XLIyeLgeJwEzUaJ5CAlbxSMoo='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.leoani.dpdns.org; worker-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 
 
 
@@ -1071,6 +1071,16 @@ input.hours-value::-webkit-inner-spin-button{appearance:none}
 #smLateHome{width:100%;cursor:pointer;font-weight:650}
 #smBody #smNextLabel[hidden]{display:none}
 #smBody #smCorrect{background:#23634b;color:white}
+#smHomeState,#smMonitor{width:100%;margin-top:10px;padding:11px 13px;border:1px solid #35856244;border-radius:13px;background:#28826010;color:inherit;text-align:left;font:inherit;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+#smHomeState{cursor:pointer}
+#smHomeState strong,#smHomeState span{display:block}
+#smHomeState span{font-size:12px;color:var(--sys-text-sec);margin-top:2px}
+#smHomeState strong:after{content:"›";float:right}
+#smHomeState.active{background:#196147;color:#fff}
+#smHomeState.active span{color:#e0f4e9}
+#smHomeState.warn{background:#ce8a2417;border-color:#ce8a2466}
+#smMonitor{margin:0;font-weight:600}
+#smBody #smDiag:not(:empty){margin-top:7px}
 </style>
 </head>
 <body>
@@ -1175,6 +1185,7 @@ input.hours-value::-webkit-inner-spin-button{appearance:none}
             </button>
           </div>
 
+          <button type="button" id="smHomeState" hidden><strong id="smHomeTitle"></strong><span id="smHomeNote"></span></button>
           <button id="smLateHome" hidden></button>
           <div class="smHome"><button type="button" id="smOpen">智能考勤 ›</button><button id="smQuickRule">班次规则</button><button id="smQuickAuto">自动设置</button></div>
           <button type="button" id="undoDay" hidden></button>
@@ -1511,7 +1522,7 @@ input.hours-value::-webkit-inner-spin-button{appearance:none}
 <section class="settings-section about-app">
 <h2 class="section-title">关于应用</h2>
 <div class="settings-card">
-<div class="release-row"><div><strong>工时记录助手</strong><div class="edition">安卓版 V6.7.4</div></div>
+<div class="release-row"><div><strong>工时记录助手</strong><div class="edition">安卓版 V6.7.5</div></div>
 <button type="button" id="apkAction" style="border:0;padding:0 16px;height:44px;color:white;font-weight:bold;border-radius:12px;background:var(--brand)">检查更新</button>
 </div>
 <div role="status" id="apkNote">联网检查安卓新版本</div>
@@ -1609,13 +1620,13 @@ input.hours-value::-webkit-inner-spin-button{appearance:none}
       <div id="smFields"></div>
       <div class="smActions"><button id="smSave">保存规则版本</button><button id="smSim">近 30 天预演</button><button id="smRecalc">重算选中月份时段</button><button id="smExport">导出模板</button><button id="smImport">导入</button></div>
       <div id="smResult" role="status"></div></section>
-      <section id="smPane2" hidden><p id="smWebNote">自动打卡需要在安卓版登录并保持登录。网页版可手动打卡、编辑班次规则和查看明细。</p><div id="smDevice"></div>
+      <section id="smPane2" hidden><div id="smMonitor" role="status" hidden></div><p id="smWebNote">自动打卡需要在安卓版登录并保持登录。网页版可手动打卡、编辑班次规则和查看明细。</p><div id="smDiag"></div><div id="smDevice"></div>
       <div id="smNative">
-      <div class="smActions"><button id="smMap">地图选点</button><button id="smGrid">离线测距</button><button id="smFind">授权 / 现场取点</button><button id="smUse">添加当前位置与网络</button><button id="smCalibrate">现场自动校准</button></div>
+      <div class="smActions"><button id="smMap">地图选点</button><button id="smGrid">离线选点</button><button id="smFind">授权 / 现场取点</button><button id="smUse">添加当前位置与网络</button><button id="smCalibrate">现场自动校准</button></div>
       <div id="smCalInfo" role="status"></div><button id="smApplyCal" hidden>采用校准参数</button><p id="smPowerNote">均衡模式在稳定在岗时会暂停主动定位，临近下班恢复。省电模式可能延迟离岗识别，高精度模式耗电较高。仅 Wi-Fi 仍可能需要定位权限。</p>
       <button id="smStart">应用本机设置并启动</button>
       <div class="smActions"><button id="smPause">暂停 / 恢复</button><button id="smStop">停止监听</button><button id="smCheck">运行自检</button></div>
-      <div id="smDiag"></div>
+      
       <div class="smActions"><button id="smWidget">绑定桌面打卡</button><button id="smSystem">系统设置</button><button id="smForget">清除地点和网络</button></div>
       <details><summary>后台运行提示</summary>请允许定位、通知和后台耗电。小米、红米检查自启动与省电策略，华为、荣耀检查应用启动管理，OPPO、一加、真我检查后台活动，vivo、iQOO 检查后台高耗电。强行停止、重启或监测中断后请重新打开并检查漏卡。</details>
       </div></section>
@@ -1868,7 +1879,7 @@ input.hours-value::-webkit-inner-spin-button{appearance:none}
 <script>
 (function(){
 "use strict";
-const APP_VERSION = 'V6.7.4';
+const APP_VERSION = 'V6.7.5';
 // 暴露版本号，便于在控制台确认线上构建（window.__APP_VERSION__）
 try { window.__APP_VERSION__ = APP_VERSION; } catch (e) {}
 const SCHEMA_VERSION = 4;
@@ -3391,7 +3402,8 @@ const Session={
   },
   clear(){
     smEndSample();try{smNative('stop',{logout:true});}catch{}
-    smLive=null;smPending=[];byId('smDevice').innerHTML='';
+    smLive=null;smPending=[];smPainted='';smLastStart='';smResumeAfter=0;
+    byId('smHomeState').hidden=true;byId('smDevice').innerHTML='';
     forgetDevice(this.deviceId);writeTabSession(null);
     this.generation++;this.username=null;this.accountId=null;this.token=null;this.deviceId=null;Api.token=null;
   }
@@ -3694,9 +3706,10 @@ function renderCalendar(s, todayKey, changedDay) {
   var lead = (new Date(y, m, 1).getDay() + 6) % 7;
   const visibleDays = Math.ceil((lead + new Date(y, m + 1, 0).getDate()) / 7) * 7;
   const monthId=y*12+m;
-  const index=changedDay && gridMonth===monthId && gridSelection===selectedDate && paintedToday===todayKey
+  const visual=smVisualKey();
+  const index=smPainted===visual && changedDay && gridMonth===monthId && gridSelection===selectedDate && paintedToday===todayKey
     ? cells.findIndex(c=>c.dataset.key===changedDay) : -1;
-  gridMonth=monthId;gridSelection=selectedDate;
+  smPainted=visual;gridMonth=monthId;gridSelection=selectedDate;
   for (var i = index<0?0:index; i < (index<0?CAL_CELLS:index+1); i++) {
     var cell = cells[i];
     if (cell.hidden !== (i >= visibleDays)) cell.hidden = i >= visibleDays;
@@ -3707,7 +3720,7 @@ function renderCalendar(s, todayKey, changedDay) {
     var rec = (rawRec && (num(rawRec.normal) > 0 || num(rawRec.ot) > 0 || rawRec.leave !== 'none' || rawRec.note)) ? rawRec : null;
     var sub = '', subCls = 'day-sub';
     if (isMuted) sub = '';
-    else if(smLive?.day===key&&!smLive.trial){sub=smLive.away?'外出':'在岗';subCls+=' is-work';}
+    else if(smDayStatus(key)&&(!rec||smLive?.day===key&&!smLive.trial)){sub=smDayStatus(key);subCls+=' is-work';}
     else if (rec) {
       if (rec.leave && rec.leave !== 'none') { sub = LEAVE_NAMES[rec.leave] || '休假'; subCls += ' is-leave'; }
       else if (!(num(rec.normal)+num(rec.ot))) sub='备注';
@@ -3728,7 +3741,7 @@ function renderCalendar(s, todayKey, changedDay) {
       + (rec ? ' has-record' : '')
       + (key === selectedDate ? ' selected' : '')
       + (key === todayKey ? ' today' : '');
-    var badgeState = rec ? (rec.note ? 'star' : 'dot') : '';
+    var badgeState = rec ? (rec.note ? 'star' : 'dot') : (!isMuted&&smLive?.day===key&&!smLive.trial?'dot':'');
 
     // 脏检查：签名完全一致则一个 DOM 操作都不做
     var sig = key + '|' + cls + '|' + sub + '|' + subCls + '|' + badgeState;
@@ -3974,8 +3987,9 @@ function renderSelectedDay(sum, today) {
   byId('quickPunchLabel').textContent = selectedRec ? '重新打卡' : (selectedDate === today ? '一键打卡' : selectedDate.slice(5) + ' 打卡');
   byId('quickPunchBtn').classList.toggle('secondary-action', !!selectedRec);
   byId('addRecordBtn').classList.toggle('primary-action', !!selectedRec);
-  byId('recordStatus').textContent = selectedRec ? '已记录' : '未记录';
-  byId('recordStatus').classList.toggle('recorded', !!selectedRec);
+  const liveStatus=smDayStatus(selectedDate);
+  byId('recordStatus').textContent = liveStatus==='在岗'?'已上班':liveStatus==='模拟'&&selectedRec?'已记录':liveStatus||(selectedRec?'已记录':'未记录');
+  byId('recordStatus').classList.toggle('recorded', !!selectedRec||liveStatus==='在岗'||liveStatus==='外出');
   byId('customRecordLabel').textContent = selectedRec ? '编辑工时' : '自定义工时';
   const targetDay = Number(selectedDate.slice(5,7)) + '月' + Number(selectedDate.slice(8)) + '日';
   byId('addRecordBtn').setAttribute('aria-label', byId('customRecordLabel').textContent + '，' + targetDay);
@@ -4004,6 +4018,8 @@ function renderSelectedDay(sum, today) {
       
       <div class="detail-row"><span class="detail-label">备注</span><span class="detail-value" style="color:var(--sys-text-sec)">${escapeHtml(selectedRec.note) || '无'}</span></div>
     `;
+  } else if(liveStatus){
+    detail.textContent=liveStatus==='模拟'?'模拟在岗不会计入工资。':liveStatus==='待核对'?'下班时段已存本机，请确认后入账。':'当前班次尚未结算，请用智能考勤下班，避免重复打卡。';
   } else {
     detail.innerHTML = `<p class="day-empty">快捷打卡记 ${standardHours()} 小时；其他时长、加班或请假可选「自定义工时」。</p>`;
   }
@@ -4762,12 +4778,79 @@ function smNative(action,payload={}){
   const o=JSON.parse(nativeClock.call(smOwner(),action,JSON.stringify(payload)));
   if(o.error)throw Error(o.error);return o;
 }
-let renewedSchedule="";
+let renewedSchedule="",smPainted='',smLastStart='',smResumeAfter=0,smHomePane=0;
+function smStartTime(active){
+  return smartTime(active.done?.[0]?.[0]??active.at);
+}
+function smVisualKey(){
+  return JSON.stringify([smLive?.day,smLive?.started,smLive?.at,smLive?.away,smLive?.trial,smLive?.latePlan,
+    smPending.filter(e=>e.spans&&!e.trial).map(e=>e.id)]);
+}
+function smDayStatus(day){
+  if(smLive?.day===day)return smLive.trial?'模拟':smLive.away?'外出':'在岗';
+  return smPending.some(e=>e.day===day&&!e.trial&&e.spans?.length)?'待核对':'';
+}
+function smFeedback(status){
+  const card=byId('smHomeState'),panel=byId('smMonitor'),today=smartToday();
+  const mode=status.mode==='auto'?'正式打卡':status.mode==='trial'?'试运行 · 不入账':status.mode==='notify'?'仅提醒 · 不入账':'自动打卡';
+  const pending=smPending.find(e=>!e.trial&&e.spans?.length&&e.day===today);
+  const setup=!!nativeClock&&!!Session.deviceId;
+  const stopped=status.configured&&!status.running;
+  const missing=status.permitted===false?'缺少精确定位权限':status.locationOn===false?'系统定位已关闭':'';
+  const detail=status.running?(missing||status.detail||'正在核对状态'):status.configured?(status.detail||'监听未启动'):'尚未启动，请选择定位或公司 Wi-Fi 并应用设置';
+  panel.hidden=!setup;
+  panel.textContent=status.configured?mode+' · '+detail:detail;
+  let title='',note='',warn=false;
+  smHomePane=2;
+  if(smLive){
+    const when=(smLive.day===today?'今天':smLive.day.slice(5))+' '+smStartTime(smLive);
+    title=smLive.trial?(status.mode==='notify'?'上班提醒 · ':'模拟上班 · ')+when:smLive.away?'临时外出 · '+when+' 上班':'已上班 · '+when;
+    note=smLive.trial?'本次不会计入工时，请在自动设置中检查运行模式':(smLive.manual?'手动打卡':'自动打卡')+' · '+(Session.deviceId?'已存本机':'已存本次会话')+' · 下班后结算';
+    smHomePane=smLive.trial?2:0;
+    if(stopped||status.running&&(missing||status.paused)){
+      warn=true;note=detail+'，请核对下班方式';smHomePane=2;
+    }
+    if(!smLive.trial&&!smLive.manual&&smLastStart!==smOwner()+smLive.started){
+      smLastStart=smOwner()+smLive.started;
+      toast('上班打卡成功 · '+when+' · 已存本机');
+    }
+  }else if(pending){
+    title='今日已下班 · 待核对';note=smLabel(pending.spans)+' · 点击查看';smHomePane=pending.latePlan!=null?0:3;warn=true;
+  }else if(setup&&status.configured){
+    title=status.running?mode:'自动打卡 · 监听未运行';
+    note=status.running?detail:detail+' · 点击检查设置';
+    warn=!status.running||status.mode!=='auto'||!!missing||status.paused;
+  }
+  card.hidden=!title;
+  card.classList.toggle('active',!!smLive&&!smLive.trial&&!warn);
+  card.classList.toggle('warn',!!warn);
+  byId('smHomeTitle').textContent=title;byId('smHomeNote').textContent=note;
+  byId('smQuickAuto').textContent=setup&&status.configured===false?'自动未开启':'自动设置';
+}
+smAction('smHomeState',()=>smShow(smHomePane));
 function smStatus(){
   if(!Store.base||!Session.accountId)return;
-  const status=smNative('status');
-  if(status.running&&Store.state.settings.primaryClock&&Store.state.settings.primaryClock!==smDeviceId()){
-    smNative('stop',{logout:true});status.detail='其他设备已接管，已请求停止本机监听';
+  let status;
+  try{status=smNative('status');}
+  catch(e){
+    byId('smHomeState').hidden=false;
+    byId('smHomeState').classList.remove('active');
+    byId('smHomeState').classList.add('warn');
+    byId('smHomeTitle').textContent='本机考勤状态暂时无法读取';
+    byId('smHomeNote').textContent='请核对后再打卡，避免重复记录';
+    smHomePane=2;
+    throw e;
+  }
+  const primary=Store.state.settings.primaryClock;
+  if((status.running||status.requested)&&primary&&primary!==smDeviceId()){
+    smNative('stop',{logout:true});status.running=false;status.detail='其他设备已接管，已请求停止本机监听';
+  }else if(!status.running&&status.configured&&status.requested&&primary&&primary===smDeviceId()&&
+    status.foreground&&status.permitted&&!document.hidden&&!Store.paused&&Date.now()>=smResumeAfter&&
+    !(status.mode==='trial'&&status.trialEnd&&status.trialEnd<=Date.now())&&sessionExpiry(Session.snapshot())*1000>Date.now()){
+    smResumeAfter=Date.now()+60000;
+    try{
+      if(smNative('resume',{shifts:smSchedule()}).starting)status.detail='正在恢复上次监听，请核对中断期间的记录';
+    }catch{status.detail='恢复失败，请手动启动';}
   }
   byId('smWidget').textContent=status.widget?'解绑桌面打卡':'绑定桌面打卡';
   const renewal=!status.running&&!status.widget?'':smOwner()+'_'+smartToday()+'_'+(Store.state.settings.rules||[]).map(r=>r.version).join(',')+'_'+
@@ -4777,10 +4860,10 @@ function smStatus(){
   }
   smLive=status.active||JSON.parse(safeGet(smLocalKey())||'null');
   smPending=status.events||[];
-  smLateStatus();
+  smLateStatus();smFeedback(status);
   const label=smLive?(smLive.trial?'模拟 · ':'')+(smLive.away?'外出 · ':'在岗 · ')+smLive.day+' '+smartTime(smLive.at):status.running?'监听中':'智能考勤';
   const m=Store.state.records[selectedDate]?.smart;
-  byId('smOpen').textContent=label+(smPending.length?' · 待查看 '+smPending.length:'')+'  ›';
+  byId('smOpen').textContent='智能考勤'+(smPending.length?' · 待查看 '+smPending.length:'')+'  ›';
   byId('smStatus').textContent=label+' · '+(status.detail||'手动记录 / 排班设置')+(m?.spans?.length?'\n所选日 '+smLabel(m.spans)+' · '+m.source+(m.site?' · 地点 '+m.site:'')+' · 扣休 '+m.deduct+' 分':'');
   byId('smDiag').textContent=status.diag||'';
   byId('smLiveInfo').textContent='';
@@ -4833,7 +4916,7 @@ function smTick(){
   if(smDraining||!Store.base||Store.paused||!Session.accountId)return;
   smDraining=true;
   try{
-    const old=smLive?.started;smStatus();if(old!==smLive?.started)renderAll();
+    smStatus();if(smPainted!==smVisualKey())renderAll();
     if(!Session.deviceId||!dayReady())return;
     for(const e of smPending)if(e.auto&&e.spans&&!e.trial){
       if(!e.message.startsWith('手动')&&Store.state.settings.primaryClock&&Store.state.settings.primaryClock!==smDeviceId())continue;
@@ -4859,9 +4942,9 @@ function smDeviceOpen(){
   smEndSample();smProposal=null;byId('smCalInfo').textContent='';byId('smApplyCal').hidden=true;
   const enabled=!!nativeClock&&!!Session.deviceId;
   byId('smWebNote').hidden=enabled;
-  byId('smNative').hidden=byId('smDevice').hidden=!enabled;
+  byId('smDiag').hidden=byId('smNative').hidden=byId('smDevice').hidden=!enabled;
   byId('smSkip').hidden=byId('smPause').hidden=byId('smStop').hidden=!enabled;
-  byId('smDevice').innerHTML=enabled?'<p>地点和网络仅存本机。请在私人设备保持登录，其他设备先停止监听。</p>'+smFields(smartLocal,smNative('config')).replace('<details>','<details open>'):'';
+  byId('smDevice').innerHTML=enabled?'<p>地点和网络仅存本机。选点后请应用设置，正式打卡才入账。监听意外中断时，打开应用将尝试恢复，手动停止后不会恢复。</p>'+smFields(smartLocal,smNative('config')).replace('<details>','<details open>'):'';
   smStatus();
   if(!enabled)byId('smStatus').textContent+='\n后台监听需使用安卓版并在私人设备保持登录。';
 }
@@ -4941,7 +5024,7 @@ function smPresence(away){
   next.away=away;
   if(nativeClock&&Session.deviceId)smNative('presence',{...next,previousAt:smLive.at,previousCount:smLive.done?.length||0,previousAway:!!smLive.away});
   else storageFor(smLocalKey()).setItem(smLocalKey(),JSON.stringify(next));
-  smStatus();
+  renderAll();
 }
 smAction('smAway',()=>smPresence(true));
 smAction('smBack',()=>smPresence(false));
@@ -4987,18 +5070,24 @@ function smAddSite(value){
 smAction('smGrid',()=>smChooseMap(true));
 smAction('smMap',()=>smChooseMap(false));
 function smChooseMap(offline){
-  if(!offline&&!confirm('打开 OpenStreetMap 在线底图？地图服务将收到当前视野的瓦片请求和网络地址。也可取消后使用现场取点。'))return;
   const c=smRead(smartLocal);
   const fix=smNative('point');
   const pos=(fix.accuracy>0&&fix.accuracy<=c.accuracy?fix.site:'')||c.sites.split('\n')[0].trim();
   const [lat,lon]=(pos||'22.5431,114.0579').split(',').map(Number);
   if(!(Math.abs(lat)<=85&&Math.abs(lon)<=180))throw Error('请核对坐标');
+  if(!offline&&smNative('mapCoverage',{lat,lon}).local)offline=true;
+  if(!offline&&!confirm('打开 OpenStreetMap 在线底图？地图服务将收到当前视野的瓦片请求和网络地址。也可取消后使用离线选点。'))return;
   smMapAccount=smOwner();smNative('map',{lat,lon,example:!pos,offline,inner:c.inner,outer:c.outer});
 }
 window.clockPoint=(lat,lon)=>{
   if(!Store.base||!Session.deviceId||smOwner()!==smMapAccount||!byId('smartModal').classList.contains('show'))return;
   smMapAccount='';
-  try{if(smAddSite(lat.toFixed(6)+','+lon.toFixed(6)))toast('已选点，应用本机设置后生效');}catch(e){toast(e.message);}
+  try{
+    if(smAddSite(lat.toFixed(6)+','+lon.toFixed(6))){
+      if(!byId('rule_wifi').checked)byId('rule_gps').checked=true;
+      toast('已填入地点，请检查定位开关和运行模式，再点应用本机设置并启动');
+    }
+  }catch(e){toast(e.message);}
 };
 function smCalibrate(samples){
   const unique=[...new Map(samples.filter(x=>typeof x.site==='string'&&x.accuracy>0&&x.accuracy<=100&&x.tick>0).map(x=>[x.tick,x])).values()];
@@ -5076,7 +5165,7 @@ function smSchedule(){
 }
 smAction('smStart',()=>{
   const c=smRead(smartLocal);
-  if(!c.gps&&!c.wifi){smNative('stop');smStatus();return;}
+  if(!c.gps&&!c.wifi)throw Error('请先勾选定位或公司 Wi-Fi。要关闭服务，请点停止监听');
   if(c.gps&&(!c.sites||c.outer<=c.inner||c.sites.split('\n').some(line=>{
     const xy=line.split(',');return xy.length!==2||xy.some((s,i)=>!s.trim()||!(Math.abs(+s)<=(i?180:90)));
   })))throw Error('请检查纬度、经度和内外圈半径');
@@ -5086,7 +5175,7 @@ smAction('smStart',()=>{
   if(c.wifi&&c.nets.split('\n').some(n=>/^\d+\|/.test(n)&&!/^([1-8])\|.+/.test(n)))throw Error('请核对 Wi-Fi 地点编号和网络名');
   if(c.quiet){const pair=c.quiet.split('-');if(pair.length!==2)throw Error('请核对静默时间');c.quietRange=pairClock(...pair);}
   const shifts=smSchedule();
-  if(c.mode==='auto'&&!confirm('开启正式自动打卡？请确保这是唯一启用监听的设备。'))return;
+  if(c.mode==='auto'&&!confirm('开启正式自动打卡？请确保这是唯一启用监听的设备。若服务中断，重新打开应用时会尝试恢复监听。'))return;
   const device=smDeviceId();
   if(!device)throw Error('本机设备标识保存失败');
   if(Store.state.settings.primaryClock!==device){
@@ -5095,7 +5184,10 @@ smAction('smStart',()=>{
     if(!Store.cacheOK)throw Error('主设备标识保存失败');
   }
   c.trialEnd=c.trialDays?Date.now()+c.trialDays*86400000:0;
-  smNative('start',{c,shifts});smStatus();toast('已请求启动，请检查运行状态');
+  smNative('start',{c,shifts});smResumeAfter=Date.now()+15000;smStatus();
+  byId('smBody').scrollTop=0;
+  toast(c.mode==='auto'?'已请求启动正式打卡，请查看监听状态':'当前模式不入账，需要记工时请切换为正式打卡');
+  setTimeout(smTick,1000);
 });
 window.clockAttendanceRefresh=smTick;
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)smTick();});
